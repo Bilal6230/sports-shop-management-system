@@ -3,7 +3,7 @@
         ->flatMap(fn ($items, $group) => collect($items)->map(fn ($item) => [
             'label' => $item['label'], 'group' => 'Pages', 'icon' => $item['icon'], 'url' => route($item['route']), 'keywords' => $group,
         ]))
-        ->concat(collect(\App\Demo\DemoProducts::all())->map(fn ($p) => [
+        ->concat(collect(\App\Demo\DemoProducts::all())->where('is_active', true)->map(fn ($p) => [
             'label' => $p['name'], 'group' => 'Products', 'icon' => 'package', 'url' => route('pos', ['search' => $p['code']]),
             'keywords' => "{$p['code']} {$p['barcode']} {$p['brand']} {$p['category']}", 'meta' => rs($p['retail_price']),
         ]))

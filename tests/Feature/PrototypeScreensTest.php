@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Demo\DemoProducts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -49,7 +50,7 @@ class PrototypeScreensTest extends TestCase
     /** @return array<string, array{string}> */
     public static function upcomingScreens(): array
     {
-        return collect(['products', 'inventory', 'purchases', 'sales', 'expenses', 'cash', 'reports', 'staff', 'settings'])
+        return collect(['inventory', 'purchases', 'sales', 'expenses', 'cash', 'reports', 'staff', 'settings'])
             ->mapWithKeys(fn ($route) => [$route => [$route]])
             ->all();
     }
@@ -58,6 +59,35 @@ class PrototypeScreensTest extends TestCase
     public function test_every_sidebar_link_opens_a_page(string $route): void
     {
         $this->get(route($route))->assertOk()->assertSee('Designed in phase');
+    }
+
+    public function test_products_page_lists_catalogue_categories_and_brands(): void
+    {
+        $this->get('/products')
+            ->assertOk()
+            ->assertSee('Add product')
+            ->assertSee('English Willow Cricket Bat')
+            ->assertSee('Gray-Nicolls')
+            ->assertSee('Sportswear');
+    }
+
+    public function test_demo_brands_have_unique_ids(): void
+    {
+        $ids = array_column(DemoProducts::brands(), 'id');
+
+        $this->assertCount(12, $ids);
+        $this->assertSame($ids, array_unique($ids));
+    }
+
+    public function test_products_page_opens_on_the_requested_tab(): void
+    {
+        $this->get('/products?tab=brands')->assertOk()->assertViewHas('tab', 'brands');
+        $this->get('/products?tab=nonsense')->assertOk()->assertViewHas('tab', 'products');
+    }
+
+    public function test_pos_hides_inactive_products(): void
+    {
+        $this->get('/pos')->assertOk()->assertDontSee('Badminton Net')->assertSee('Graphite Badminton Racket');
     }
 
     public function test_design_system_page_renders(): void

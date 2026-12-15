@@ -40,7 +40,7 @@ class Icon extends Component
     public function render()
     {
         return <<<'BLADE'
-            <svg {{ $attributes->merge(['class' => 'size-4 shrink-0']) }} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ $stroke }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $paths() !!}</svg>
+            <svg {{ $attributes->merge(['class' => 'size-4 shrink-0']) }} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ $stroke }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $paths() !!}</svg>
             BLADE;
     }
 }
