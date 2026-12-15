@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => 403, 'icon' => 'shield-alert', 'title' => 'You don’t have access to this page', 'message' => 'Your role doesn’t include this feature. Ask the shop owner if you need access.'])

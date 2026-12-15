@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => 500, 'icon' => 'server-crash', 'title' => 'Something went wrong', 'message' => 'The system hit an unexpected error. Try again, and tell the shop owner if it keeps happening.'])

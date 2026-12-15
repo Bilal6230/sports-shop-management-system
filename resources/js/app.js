@@ -1,0 +1,18 @@
+import Alpine from 'alpinejs';
+import focus from '@alpinejs/focus';
+import collapse from '@alpinejs/collapse';
+import persist from '@alpinejs/persist';
+
+import { registerStores } from './stores';
+import pos from './pos';
+import { salesTrendChart } from './charts';
+
+Alpine.plugin([focus, collapse, persist]);
+
+registerStores(Alpine);
+
+Alpine.data('pos', pos);
+Alpine.data('salesTrendChart', salesTrendChart);
+
+window.Alpine = Alpine;
+Alpine.start();
