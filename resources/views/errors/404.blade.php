@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => 404, 'icon' => 'file-question', 'title' => 'Page not found', 'message' => 'The page you’re looking for doesn’t exist or has moved. Check the address, or head back to the register.'])
