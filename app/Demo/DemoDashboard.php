@@ -45,13 +45,12 @@ class DemoDashboard
                 'out' => $products->where('status', 'out')->count(),
             ],
             'cash' => [
-                'total' => 412650,
-                'accounts' => [
-                    ['name' => 'Shop cash', 'icon' => 'banknote', 'amount' => 86450],
-                    ['name' => 'Bank', 'icon' => 'landmark', 'amount' => 291700],
-                    ['name' => 'JazzCash', 'icon' => 'smartphone', 'amount' => 21300],
-                    ['name' => 'Easypaisa', 'icon' => 'smartphone', 'amount' => 13200],
-                ],
+                'total' => array_sum(DemoCash::balances()),
+                'accounts' => collect(DemoCash::balances())->map(fn ($amount, $key) => [
+                    'name' => DemoCash::ACCOUNTS[$key]['label'],
+                    'icon' => DemoCash::ACCOUNTS[$key]['icon'],
+                    'amount' => $amount,
+                ])->values()->all(),
             ],
             'trend' => $trend->all(),
             'low_stock' => $products->whereIn('status', ['low', 'out'])->sortBy('stock')->take(6)->values()->all(),

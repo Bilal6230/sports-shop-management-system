@@ -29,6 +29,6 @@ export function downloadCsv(name, rows) {
     link.click();
 }
 
-export const RANGES = { today: 0, '7d': 7, '30d': 30, '90d': 90, all: null };
+export const RANGES = { today: 0, '7d': 6, '14d': 13, '30d': 29, '90d': 89, all: null };
 
 export const inRange = (iso, range) => RANGES[range] === null || RANGES[range] === undefined || daysAgo(iso) <= RANGES[range];

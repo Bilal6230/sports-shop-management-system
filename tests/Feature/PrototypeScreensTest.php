@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Demo\DemoCash;
+use App\Demo\DemoExpenses;
 use App\Demo\DemoInventory;
 use App\Demo\DemoProducts;
 use App\Demo\DemoPurchases;
@@ -53,7 +55,7 @@ class PrototypeScreensTest extends TestCase
     /** @return array<string, array{string}> */
     public static function upcomingScreens(): array
     {
-        return collect(['expenses', 'cash', 'reports', 'staff', 'settings'])
+        return collect(['reports', 'staff', 'settings'])
             ->mapWithKeys(fn ($route) => [$route => [$route]])
             ->all();
     }
@@ -174,6 +176,43 @@ class PrototypeScreensTest extends TestCase
             $this->assertSame('exchanged', $sales[$exchange['sale_id']]['status']);
             $this->assertSame($exchange['issued_value'] - $exchange['returned_value'], $exchange['difference']);
         }
+    }
+
+    public function test_expenses_page_lists_expenses_and_categories(): void
+    {
+        $this->get('/expenses')->assertOk()->assertSee('Add expense')->assertSee('Electricity')->assertViewHas('tab', 'expenses');
+        $this->get('/expenses?tab=categories')->assertOk()->assertViewHas('tab', 'categories');
+    }
+
+    public function test_expenses_are_never_in_the_future(): void
+    {
+        $categories = array_column(DemoExpenses::categories(), 'id');
+
+        foreach (DemoExpenses::all() as $expense) {
+            $this->assertLessThanOrEqual(now()->toIso8601String(), $expense['created_at']);
+            $this->assertContains($expense['category_id'], $categories);
+            $this->assertGreaterThan(0, $expense['amount']);
+        }
+    }
+
+    public function test_cash_page_shows_balances_and_activity(): void
+    {
+        $this->get('/cash')->assertOk()->assertSee('Total recorded balance')->assertViewHas('account', '');
+        $this->get('/cash?account=Bank')->assertOk()->assertViewHas('account', 'Bank');
+        $this->get('/cash?account=Nope')->assertOk()->assertViewHas('account', '');
+    }
+
+    public function test_cash_ledger_balances_add_up_and_stay_positive(): void
+    {
+        $balances = DemoCash::opening();
+
+        foreach (array_reverse(DemoCash::transactions()) as $row) {
+            $balances[$row['account']] += $row['amount'];
+            $this->assertSame($balances[$row['account']], $row['balance_after']);
+            $this->assertGreaterThanOrEqual(0, $row['balance_after'], $row['reference']);
+        }
+
+        $this->assertSame(DemoCash::balances(), $balances);
     }
 
     public function test_design_system_page_renders(): void
