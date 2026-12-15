@@ -55,7 +55,7 @@ class PrototypeScreensTest extends TestCase
     /** @return array<string, array{string}> */
     public static function upcomingScreens(): array
     {
-        return collect(['reports', 'staff', 'settings'])
+        return collect(['staff', 'settings'])
             ->mapWithKeys(fn ($route) => [$route => [$route]])
             ->all();
     }
@@ -213,6 +213,13 @@ class PrototypeScreensTest extends TestCase
         }
 
         $this->assertSame(DemoCash::balances(), $balances);
+    }
+
+    public function test_reports_page_opens_the_requested_report(): void
+    {
+        $this->get('/reports')->assertOk()->assertSee('Profit & loss')->assertSee('Slow sellers')->assertViewHas('report', 'sales');
+        $this->get('/reports?report=valuation')->assertOk()->assertViewHas('report', 'valuation');
+        $this->get('/reports?report=nope')->assertOk()->assertViewHas('report', 'sales');
     }
 
     public function test_design_system_page_renders(): void
