@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Demo\DemoInventory;
 use App\Demo\DemoProducts;
+use App\Demo\DemoPurchases;
+use App\Demo\DemoSales;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -51,7 +53,7 @@ class PrototypeScreensTest extends TestCase
     /** @return array<string, array{string}> */
     public static function upcomingScreens(): array
     {
-        return collect(['purchases', 'sales', 'expenses', 'cash', 'reports', 'staff', 'settings'])
+        return collect(['expenses', 'cash', 'reports', 'staff', 'settings'])
             ->mapWithKeys(fn ($route) => [$route => [$route]])
             ->all();
     }
@@ -125,6 +127,53 @@ class PrototypeScreensTest extends TestCase
 
         $references = array_column(array_filter($movements, fn ($m) => $m['type'] !== 'opening'), 'reference');
         $this->assertSame($references, array_values(array_unique($references)));
+    }
+
+    public function test_purchases_page_lists_purchase_history(): void
+    {
+        $first = DemoPurchases::all()[0];
+
+        $this->get('/purchases')->assertOk()->assertSee('New purchase')->assertSee($first['reference']);
+    }
+
+    public function test_purchase_totals_match_their_lines(): void
+    {
+        foreach (DemoPurchases::all() as $purchase) {
+            $this->assertNotEmpty($purchase['items']);
+            $this->assertSame($purchase['total'], array_sum(array_map(fn ($i) => $i['qty'] * $i['cost'], $purchase['items'])));
+        }
+    }
+
+    public function test_sales_history_opens_on_the_requested_tab(): void
+    {
+        $this->get('/sales')->assertOk()->assertSee('Sales History')->assertSee('INV-01287')->assertViewHas('tab', 'sales');
+        $this->get('/sales?tab=returns')->assertOk()->assertViewHas('tab', 'returns');
+        $this->get('/sales?tab=nonsense')->assertOk()->assertViewHas('tab', 'sales');
+    }
+
+    public function test_returns_and_exchanges_match_their_sales(): void
+    {
+        $sales = collect(DemoSales::sales())->keyBy('id');
+
+        foreach ($sales as $sale) {
+            $this->assertSame($sale['total'], $sale['subtotal'] - $sale['discount']);
+            foreach ($sale['items'] as $item) {
+                $this->assertLessThanOrEqual($item['qty'], $item['returned']);
+            }
+        }
+
+        foreach (DemoSales::returns() as $return) {
+            $sale = $sales[$return['sale_id']];
+            $this->assertSame($sale['invoice'], $return['invoice']);
+            $this->assertContains($sale['status'], ['returned', 'partial']);
+            $this->assertLessThanOrEqual($sale['total'], $return['refund']);
+            $this->assertGreaterThan($sale['created_at'], $return['created_at']);
+        }
+
+        foreach (DemoSales::exchanges() as $exchange) {
+            $this->assertSame('exchanged', $sales[$exchange['sale_id']]['status']);
+            $this->assertSame($exchange['issued_value'] - $exchange['returned_value'], $exchange['difference']);
+        }
     }
 
     public function test_design_system_page_renders(): void
