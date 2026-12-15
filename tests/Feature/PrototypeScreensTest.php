@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Demo\DemoInventory;
 use App\Demo\DemoProducts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -50,7 +51,7 @@ class PrototypeScreensTest extends TestCase
     /** @return array<string, array{string}> */
     public static function upcomingScreens(): array
     {
-        return collect(['inventory', 'purchases', 'sales', 'expenses', 'cash', 'reports', 'staff', 'settings'])
+        return collect(['purchases', 'sales', 'expenses', 'cash', 'reports', 'staff', 'settings'])
             ->mapWithKeys(fn ($route) => [$route => [$route]])
             ->all();
     }
@@ -88,6 +89,42 @@ class PrototypeScreensTest extends TestCase
     public function test_pos_hides_inactive_products(): void
     {
         $this->get('/pos')->assertOk()->assertDontSee('Badminton Net')->assertSee('Graphite Badminton Racket');
+    }
+
+    public function test_inventory_page_shows_stock_and_movements(): void
+    {
+        $this->get('/inventory')
+            ->assertOk()
+            ->assertSee('Inventory')
+            ->assertSee('Movement history')
+            ->assertSee('English Willow Cricket Bat')
+            ->assertViewHas('tab', 'stock');
+
+        $this->get('/inventory?tab=movements&stock=nonsense')->assertOk()->assertViewHas('tab', 'movements')->assertViewHas('stockFilter', '');
+        $this->get('/inventory?stock=low')->assertOk()->assertViewHas('stockFilter', 'low');
+    }
+
+    public function test_stock_movements_add_up_to_current_stock(): void
+    {
+        $movements = DemoInventory::movements();
+        $balances = [];
+
+        // Oldest first, each movement's balance is the previous balance plus its change.
+        foreach (array_reverse($movements) as $movement) {
+            $balance = ($balances[$movement['product_id']] ?? 0) + $movement['quantity'];
+            $this->assertSame($balance, $movement['balance_after']);
+            $this->assertGreaterThanOrEqual(0, $balance);
+            $balances[$movement['product_id']] = $balance;
+        }
+
+        foreach (DemoProducts::all() as $product) {
+            $this->assertSame($product['stock'], $balances[$product['id']] ?? 0, $product['name']);
+        }
+
+        $this->assertCount(count($movements), array_unique(array_column($movements, 'id')));
+
+        $references = array_column(array_filter($movements, fn ($m) => $m['type'] !== 'opening'), 'reference');
+        $this->assertSame($references, array_values(array_unique($references)));
     }
 
     public function test_design_system_page_renders(): void
