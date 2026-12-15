@@ -23,6 +23,22 @@ class DemoProducts
         ];
     }
 
+    /** @return list<array{id:int, name:string, country:string}> */
+    public static function brands(): array
+    {
+        $countries = [
+            'CA Sports' => 'Pakistan', 'MB Malik' => 'Pakistan', 'Ihsan' => 'Pakistan', 'Forward Sports' => 'Pakistan',
+            'Gray-Nicolls' => 'England', 'Adidas' => 'Germany', 'Puma' => 'Germany', 'Nike' => 'USA', 'Reebok' => 'USA',
+            'Yonex' => 'Japan', 'Li-Ning' => 'China', 'Decathlon' => 'France',
+        ];
+
+        return collect($countries)
+            ->map(fn ($country, $name) => ['name' => $name, 'country' => $country])
+            ->values()
+            ->map(fn ($brand, $index) => ['id' => $index + 1, ...$brand])
+            ->all();
+    }
+
     /** @return list<array<string, mixed>> */
     public static function all(): array
     {
@@ -80,7 +96,9 @@ class DemoProducts
                     $stock <= $min => 'low',
                     default => 'available',
                 },
-                'is_active' => true,
+                // Two discontinued items show how inactive products look.
+                'is_active' => ! in_array($code, ['BD-013', 'AC-024'], true),
+                'updated_at' => now()->subDays(($index * 7) % 40)->subHours($index)->toIso8601String(),
             ];
         }, $rows, array_keys($rows));
     }

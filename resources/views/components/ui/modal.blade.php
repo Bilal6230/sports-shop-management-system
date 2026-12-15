@@ -2,7 +2,7 @@
     Accessible modal driven by an Alpine boolean in the parent scope.
     Usage: <x-ui.modal show="payOpen" title="Take payment"> ... </x-ui.modal>
 --}}
-@props(['show', 'title', 'description' => null, 'width' => 'max-w-lg'])
+@props(['show', 'title', 'titleText' => null, 'description' => null, 'width' => 'max-w-lg'])
 
 <template x-teleport="body">
     <div
@@ -23,7 +23,8 @@
 
         <div
             x-show="{{ $show }}"
-            x-trap.noscroll="{{ $show }}"
+            x-trap.noscroll.noautofocus="{{ $show }}"
+            x-effect="if ({{ $show }}) $nextTick(() => ($el.querySelector('[data-autofocus]') ?? $el.querySelector('input:not([type=checkbox]):not([type=hidden]), select, textarea, button[type=submit]'))?.focus())"
             x-transition:enter="transition duration-200 ease-out"
             x-transition:enter-start="translate-y-4 opacity-0 sm:translate-y-0 sm:scale-95"
             x-transition:enter-end="translate-y-0 opacity-100 sm:scale-100"
@@ -34,7 +35,7 @@
         >
             <div class="flex items-start justify-between gap-4 border-b border-zinc-100 px-6 py-4 dark:border-zinc-800">
                 <div>
-                    <h2 class="text-base font-semibold text-zinc-950 dark:text-white">{{ $title }}</h2>
+                    <h2 class="text-base font-semibold text-zinc-950 dark:text-white" @if ($titleText) x-text="{{ $titleText }}" @endif>{{ $title }}</h2>
                     @if ($description)
                         <p class="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">{{ $description }}</p>
                     @endif
