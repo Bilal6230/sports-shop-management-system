@@ -11,6 +11,7 @@ import purchasesPage from './purchases';
 import salesPage from './sales';
 import expensesPage from './expenses';
 import cashPage from './cash';
+import reportsPage from './reports';
 import { salesTrendChart } from './charts';
 
 Alpine.plugin([focus, collapse, persist]);
@@ -24,6 +25,7 @@ Alpine.data('purchasesPage', purchasesPage);
 Alpine.data('salesPage', salesPage);
 Alpine.data('expensesPage', expensesPage);
 Alpine.data('cashPage', cashPage);
+Alpine.data('reportsPage', reportsPage);
 Alpine.data('salesTrendChart', salesTrendChart);
 
 window.Alpine = Alpine;

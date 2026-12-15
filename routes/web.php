@@ -8,6 +8,7 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,10 +31,10 @@ Route::get('/purchases', PurchaseController::class)->name('purchases');
 Route::get('/sales', SalesController::class)->name('sales');
 Route::get('/expenses', ExpenseController::class)->name('expenses');
 Route::get('/cash', CashController::class)->name('cash');
+Route::get('/reports', ReportController::class)->name('reports');
 
 // Screens planned for later Stage A phases. Each shows a "coming next" state.
 $upcoming = [
-    'reports' => ['Reports', 'A7', 'chart-column', 'Sales, profit & loss, stock, purchase, expense and product performance reports.'],
     'staff' => ['Staff Management', 'A8', 'users', 'Staff accounts, roles and permissions, and activity logs.'],
     'settings' => ['Settings', 'A8', 'settings', 'Shop profile, invoice and receipt options, payment accounts and password.'],
 ];
