@@ -14,7 +14,12 @@ The screens are being designed first, on dummy data, so the client can approve t
 | --- | --- | --- |
 | A1 Foundation | Design system, login, layout, command palette, error pages | Done |
 | A2 POS and Dashboard | POS with payment and receipt printing, Dashboard | Done |
-| A3–A8 | Products, Inventory, Purchases, Sales History, Expenses, Cash, Reports, Staff, Settings | Planned |
+| A3 Products | Products, categories, brands | Done |
+| A4 Inventory | Stock levels, movements, adjustments | Done |
+| A5 Purchases and Sales History | Purchases, sales, returns, exchanges | Done |
+| A6 Expenses and Cash | Expenses, categories, cash ledger | Done |
+| A7 Reports | Sales, profit & loss, stock, purchases, expenses, best and slow sellers | Done |
+| A8 Staff and Settings | Staff accounts, roles and permissions, activity log, shop settings | Done |
 
 ## Run it locally
 
