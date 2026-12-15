@@ -56,7 +56,10 @@ class PrototypeScreensTest extends TestCase
     /** @return array<string, array{string}> */
     public static function sidebarRoutes(): array
     {
-        return collect(config('shop.navigation'))
+        // Data providers run before the app boots, so read the config file directly.
+        $shop = require dirname(__DIR__, 2).'/config/shop.php';
+
+        return collect($shop['navigation'])
             ->flatten(1)
             ->mapWithKeys(fn ($item) => [$item['route'] => [$item['route']]])
             ->all();
