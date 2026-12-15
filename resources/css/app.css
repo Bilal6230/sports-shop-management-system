@@ -9,24 +9,25 @@
 
 /*
  | Design tokens
- | One brand accent (pitch green) on neutral zinc surfaces. Semantic colours
- | (success, warning, danger, info) are used only for status, never decoration.
+ | One brand accent (energy orange) on neutral zinc surfaces. Semantic colours
+ | (success = emerald, warning = amber, danger = red, info = sky) are used only
+ | for status, never decoration, so a green badge always means "good".
  */
 @theme {
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', monospace;
 
-    --color-brand-50: #ecfdf3;
-    --color-brand-100: #d1fae0;
-    --color-brand-200: #a6f3c6;
-    --color-brand-300: #6ee7a6;
-    --color-brand-400: #34d17f;
-    --color-brand-500: #12b866;
-    --color-brand-600: #079452;
-    --color-brand-700: #087645;
-    --color-brand-800: #0b5d3a;
-    --color-brand-900: #0b4c31;
-    --color-brand-950: #022b1b;
+    --color-brand-50: #fff7ed;
+    --color-brand-100: #ffedd5;
+    --color-brand-200: #fed7aa;
+    --color-brand-300: #fdba74;
+    --color-brand-400: #fb923c;
+    --color-brand-500: #f97316;
+    --color-brand-600: #ea580c;
+    --color-brand-700: #c2410c;
+    --color-brand-800: #9a3412;
+    --color-brand-900: #7c2d12;
+    --color-brand-950: #431407;
 
     --radius-card: 1rem;
     --radius-control: 0.625rem;

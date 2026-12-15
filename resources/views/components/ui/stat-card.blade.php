@@ -25,7 +25,7 @@
         @if ($change !== null)
             <span @class([
                 'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-semibold tabular',
-                'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300' => $good,
+                'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' => $good,
                 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300' => ! $good,
             ])>
                 <x-icon :name="$up ? 'arrow-up-right' : 'arrow-down-right'" class="size-3.5" />

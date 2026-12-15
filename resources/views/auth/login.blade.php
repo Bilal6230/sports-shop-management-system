@@ -2,7 +2,7 @@
     <div class="grid min-h-full lg:grid-cols-[1.05fr_1fr]">
         {{-- Brand panel --}}
         <section class="relative hidden overflow-hidden bg-brand-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
-            <div class="absolute inset-0 bg-[radial-gradient(60rem_40rem_at_-10%_-10%,rgb(18_184_102/0.45),transparent_60%),radial-gradient(40rem_30rem_at_110%_110%,rgb(52_209_127/0.25),transparent_60%)]"></div>
+            <div class="absolute inset-0 bg-[radial-gradient(60rem_40rem_at_-10%_-10%,rgb(249_115_22/0.45),transparent_60%),radial-gradient(40rem_30rem_at_110%_110%,rgb(251_146_60/0.25),transparent_60%)]"></div>
             {{-- Pitch lines --}}
             <svg class="absolute -right-24 -bottom-24 size-[38rem] text-white/[0.06]" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <rect x="20" y="20" width="360" height="360" rx="24" />
