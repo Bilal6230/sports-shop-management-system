@@ -98,8 +98,8 @@ class DemoInventory
         usort($rows, fn ($a, $b) => strcmp($b['created_at'], $a['created_at']));
 
         // Number documents newest first, so references run in date order.
-        $next = ['INV' => 1287, 'PO' => 48, 'RET' => 31, 'ADJ' => 52];
-        $prefix = ['sale' => 'INV', 'purchase' => 'PO', 'return' => 'RET'];
+        $next = ['INV' => 1287, 'PUR' => 48, 'RET' => 31, 'ADJ' => 52];
+        $prefix = ['sale' => 'INV', 'purchase' => 'PUR', 'return' => 'RET'];
 
         return array_map(function ($row, $index) use ($rows, &$next, $prefix) {
             if ($row['type'] !== 'opening') {
