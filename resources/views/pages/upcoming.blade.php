@@ -3,7 +3,7 @@
         <x-ui.page-header :title="$title" :description="$summary" />
 
         <div class="card relative overflow-hidden">
-            <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_20rem_at_50%_0%,rgb(249_115_22/0.08),transparent_70%)]"></div>
+            <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_20rem_at_50%_0%,rgb(18_184_102/0.08),transparent_70%)]"></div>
             <x-ui.empty-state :icon="$icon" :title="'Designed in phase '.$phase" description="This screen is part of the frontend plan and will be built in its own pull request. Every sidebar link already works, so the client can see the full structure.">
                 <x-ui.button :href="route('pos')" icon="scan-barcode">Go to POS</x-ui.button>
                 <x-ui.button variant="secondary" :href="route('dashboard')">Dashboard</x-ui.button>

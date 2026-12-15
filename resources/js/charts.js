@@ -27,9 +27,9 @@ export function salesTrendChart(points) {
         palette() {
             const dark = document.documentElement.classList.contains('dark');
             return {
-                sales: '#ea580c',
-                salesToday: '#ea580c',
-                salesMuted: dark ? 'rgba(234, 88, 12, 0.45)' : 'rgba(234, 88, 12, 0.4)',
+                sales: dark ? '#22b86f' : '#079452',
+                salesToday: dark ? '#22b86f' : '#079452',
+                salesMuted: dark ? 'rgba(34, 184, 111, 0.45)' : 'rgba(7, 148, 82, 0.4)',
                 profit: dark ? '#818cf8' : '#6366f1',
                 grid: dark ? 'rgba(255,255,255,0.06)' : 'rgba(9,9,11,0.06)',
                 text: dark ? '#a1a1aa' : '#71717a',

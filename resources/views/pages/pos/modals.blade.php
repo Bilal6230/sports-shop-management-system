@@ -69,7 +69,7 @@
 
         <div class="mt-5 flex items-center justify-between rounded-xl border border-dashed px-4 py-3" x-bind:class="received !== '' && receivedAmount < total ? 'border-red-300 bg-red-50/50 dark:border-red-500/40 dark:bg-red-500/5' : 'border-zinc-300 dark:border-zinc-700'">
             <span class="text-sm font-medium text-zinc-600 dark:text-zinc-400" x-text="received !== '' && receivedAmount < total ? 'Still due' : 'Change to return'"></span>
-            <span class="tabular text-2xl font-semibold" x-bind:class="received !== '' && receivedAmount < total ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'" x-text="received !== '' && receivedAmount < total ? rs(total - receivedAmount) : rs(change)"></span>
+            <span class="tabular text-2xl font-semibold" x-bind:class="received !== '' && receivedAmount < total ? 'text-red-600 dark:text-red-400' : 'text-brand-700 dark:text-brand-400'" x-text="received !== '' && receivedAmount < total ? rs(total - receivedAmount) : rs(change)"></span>
         </div>
 
         <div class="mt-6 flex gap-2">
@@ -100,7 +100,7 @@
 <x-ui.modal show="doneOpen" title="Sale complete" width="max-w-md">
     <template x-if="lastSale">
         <div class="p-6 text-center">
-            <div class="mx-auto grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/50 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/5">
+            <div class="mx-auto grid size-16 place-items-center rounded-full bg-brand-50 text-brand-600 ring-8 ring-brand-50/50 dark:bg-brand-500/10 dark:text-brand-400 dark:ring-brand-500/5">
                 <x-icon name="circle-check" class="size-8" />
             </div>
             <p class="mt-4 text-sm text-zinc-500 dark:text-zinc-400"><span x-text="lastSale.invoice"></span> · <span x-text="lastSale.method"></span></p>

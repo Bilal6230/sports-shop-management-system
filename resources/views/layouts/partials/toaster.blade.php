@@ -6,7 +6,7 @@
             x-transition:enter-end="translate-y-0 opacity-100"
             class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-(--shadow-pop) ring-1 ring-white/10 dark:bg-zinc-800"
         >
-            <span class="mt-0.5" x-bind:class="{ 'text-emerald-400': toast.type === 'success', 'text-amber-400': toast.type === 'warning', 'text-red-400': toast.type === 'error' }">
+            <span class="mt-0.5" x-bind:class="{ 'text-brand-400': toast.type === 'success', 'text-amber-400': toast.type === 'warning', 'text-red-400': toast.type === 'error' }">
                 <template x-if="toast.type === 'success'"><x-icon name="circle-check" class="size-[18px]" /></template>
                 <template x-if="toast.type !== 'success'"><x-icon name="triangle-alert" class="size-[18px]" /></template>
             </span>

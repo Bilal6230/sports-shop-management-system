@@ -2,7 +2,7 @@
     @php
         $hour = now()->hour;
         $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
-        $statusBadge = ['completed' => ['green', 'Completed'], 'returned' => ['red', 'Returned'], 'exchanged' => ['violet', 'Exchanged']];
+        $statusBadge = ['completed' => ['brand', 'Completed'], 'returned' => ['red', 'Returned'], 'exchanged' => ['violet', 'Exchanged']];
         $maxBest = max(array_column($best_sellers, 'revenue'));
         $stockHealthy = $stock['products'] - $stock['low'] - $stock['out'];
     @endphp
@@ -37,7 +37,7 @@
                     </div>
                     <div class="flex items-center gap-4">
                         <div class="flex items-center gap-4 text-xs font-medium text-zinc-600 dark:text-zinc-300">
-                            <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-[3px] bg-brand-600"></span>Sales</span>
+                            <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-[3px] bg-brand-600 dark:bg-[#22b86f]"></span>Sales</span>
                             <span class="flex items-center gap-1.5"><span class="h-0.5 w-3.5 rounded-full bg-[#6366f1] dark:bg-[#818cf8]"></span>Profit</span>
                         </div>
                         <button type="button" x-on:click="table = ! table" class="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400" x-text="table ? 'Show chart' : 'View as table'"></button>
@@ -82,12 +82,12 @@
 
                 <div class="mt-6">
                     <div class="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
-                        <div class="bg-emerald-500" style="width: {{ $stockHealthy / $stock['products'] * 100 }}%"></div>
+                        <div class="bg-brand-500" style="width: {{ $stockHealthy / $stock['products'] * 100 }}%"></div>
                         <div class="bg-amber-400" style="width: {{ $stock['low'] / $stock['products'] * 100 }}%"></div>
                         <div class="bg-red-500" style="width: {{ $stock['out'] / $stock['products'] * 100 }}%"></div>
                     </div>
                     <ul class="mt-4 space-y-2.5 text-sm">
-                        <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-emerald-500"></span>In stock</span><span class="tabular font-medium">{{ $stockHealthy }} products</span></li>
+                        <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-brand-500"></span>In stock</span><span class="tabular font-medium">{{ $stockHealthy }} products</span></li>
                         <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-amber-400"></span>Low stock</span><span class="tabular font-medium">{{ $stock['low'] }} products</span></li>
                         <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-red-500"></span>Out of stock</span><span class="tabular font-medium">{{ $stock['out'] }} products</span></li>
                     </ul>

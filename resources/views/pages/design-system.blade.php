@@ -19,8 +19,7 @@
             {{-- Tailwind needs to see these class names to generate them. --}}
             <span class="hidden bg-brand-50 bg-brand-100 bg-brand-200 bg-brand-300 bg-brand-400 bg-brand-500 bg-brand-600 bg-brand-700 bg-brand-800 bg-brand-900 bg-brand-950"></span>
             <div class="mt-4 flex flex-wrap gap-2">
-                <x-ui.badge tone="brand" dot>Brand</x-ui.badge>
-                <x-ui.badge tone="green" dot>Success</x-ui.badge>
+                <x-ui.badge tone="brand" dot>Success / brand</x-ui.badge>
                 <x-ui.badge tone="amber" dot>Warning</x-ui.badge>
                 <x-ui.badge tone="red" dot>Danger</x-ui.badge>
                 <x-ui.badge tone="sky" dot>Info</x-ui.badge>
