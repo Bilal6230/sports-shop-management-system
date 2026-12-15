@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
@@ -20,10 +21,10 @@ Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 Route::get('/pos', PosController::class)->name('pos');
 Route::get('/dashboard', DashboardController::class)->name('dashboard');
 Route::get('/products', ProductController::class)->name('products');
+Route::get('/inventory', InventoryController::class)->name('inventory');
 
 // Screens planned for later Stage A phases. Each shows a "coming next" state.
 $upcoming = [
-    'inventory' => ['Inventory', 'A4', 'boxes', 'Live stock table with low and out-of-stock filters, damaged and lost stock, movement history.'],
     'purchases' => ['Purchases', 'A5', 'truck', 'Multi-item purchase entry, purchase invoices and history.'],
     'sales' => ['Sales History', 'A5', 'receipt-text', 'All sales, returns and exchanges against the original invoice.'],
     'expenses' => ['Expenses', 'A6', 'wallet', 'Expense entry with categories and searchable history.'],
