@@ -8,6 +8,7 @@ use App\Demo\DemoInventory;
 use App\Demo\DemoProducts;
 use App\Demo\DemoPurchases;
 use App\Demo\DemoSales;
+use App\Demo\DemoStaff;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -53,17 +54,21 @@ class PrototypeScreensTest extends TestCase
     }
 
     /** @return array<string, array{string}> */
-    public static function upcomingScreens(): array
+    public static function sidebarRoutes(): array
     {
-        return collect(['staff', 'settings'])
-            ->mapWithKeys(fn ($route) => [$route => [$route]])
+        // Data providers run before the app boots, so read the config file directly.
+        $shop = require dirname(__DIR__, 2).'/config/shop.php';
+
+        return collect($shop['navigation'])
+            ->flatten(1)
+            ->mapWithKeys(fn ($item) => [$item['route'] => [$item['route']]])
             ->all();
     }
 
-    #[DataProvider('upcomingScreens')]
+    #[DataProvider('sidebarRoutes')]
     public function test_every_sidebar_link_opens_a_page(string $route): void
     {
-        $this->get(route($route))->assertOk()->assertSee('Designed in phase');
+        $this->get(route($route))->assertOk()->assertDontSee('Designed in phase');
     }
 
     public function test_products_page_lists_catalogue_categories_and_brands(): void
@@ -231,5 +236,64 @@ class PrototypeScreensTest extends TestCase
     {
         $this->get('/preview/403')->assertForbidden()->assertSee('have access to this page');
         $this->get('/preview/404')->assertNotFound()->assertSee('Page not found');
+    }
+
+    public function test_staff_page_lists_accounts_roles_and_activity(): void
+    {
+        $this->get('/staff')
+            ->assertOk()
+            ->assertSee('Add staff')
+            ->assertSee('Imran Sheikh')
+            ->assertSee('Roles &amp; permissions', false)
+            ->assertSee('Process returns and exchanges');
+
+        $this->get('/staff?tab=activity')->assertOk()->assertViewHas('tab', 'activity');
+        $this->get('/staff?tab=nope')->assertOk()->assertViewHas('tab', 'accounts');
+    }
+
+    public function test_owner_role_has_every_permission_and_usernames_are_unique(): void
+    {
+        $all = collect(DemoStaff::PERMISSIONS)->flatMap(fn ($group) => array_keys($group));
+        $roles = collect(DemoStaff::roles())->keyBy('key');
+
+        $this->assertEqualsCanonicalizing($all->all(), $roles['owner']['permissions']);
+        $this->assertTrue($roles['owner']['locked']);
+        foreach ($roles as $role) {
+            $this->assertEmpty(array_diff($role['permissions'], $all->all()), "{$role['key']} has an unknown permission");
+        }
+
+        $staff = collect(DemoStaff::all());
+        $this->assertSame($staff->count(), $staff->pluck('username')->unique()->count());
+        $this->assertSame(1, $staff->where('role', 'owner')->count());
+        $this->assertEmpty($staff->pluck('role')->diff($roles->keys()));
+    }
+
+    public function test_staff_activity_is_newest_first_and_points_at_real_staff(): void
+    {
+        $activity = DemoStaff::activity();
+        $ids = collect(DemoStaff::all())->pluck('id');
+
+        $this->assertNotEmpty($activity);
+        $times = array_column($activity, 'created_at');
+        $sorted = $times;
+        rsort($sorted);
+        $this->assertSame($sorted, $times);
+        $this->assertEmpty(collect($activity)->pluck('user_id')->diff($ids));
+        $this->assertSame(count($activity), collect($activity)->pluck('id')->unique()->count());
+        $this->assertTrue(collect($activity)->every(fn ($a) => $a['created_at'] <= now()->toIso8601String()));
+    }
+
+    public function test_settings_page_shows_every_section(): void
+    {
+        $this->get('/settings')
+            ->assertOk()
+            ->assertSee('Shop profile')
+            ->assertSee('Invoice &amp; receipt', false)
+            ->assertSee('Cashier discount limit')
+            ->assertSee('Payment accounts')
+            ->assertSee('Change password')
+            ->assertSee(config('shop.name'));
+
+        $this->get('/settings?section=receipt')->assertOk()->assertViewHas('section', 'receipt');
     }
 }
