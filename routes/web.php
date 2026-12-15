@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\CashController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\PosController;
@@ -26,11 +28,11 @@ Route::get('/products', ProductController::class)->name('products');
 Route::get('/inventory', InventoryController::class)->name('inventory');
 Route::get('/purchases', PurchaseController::class)->name('purchases');
 Route::get('/sales', SalesController::class)->name('sales');
+Route::get('/expenses', ExpenseController::class)->name('expenses');
+Route::get('/cash', CashController::class)->name('cash');
 
 // Screens planned for later Stage A phases. Each shows a "coming next" state.
 $upcoming = [
-    'expenses' => ['Expenses', 'A6', 'wallet', 'Expense entry with categories and searchable history.'],
-    'cash' => ['Cash Management', 'A6', 'banknote', 'Balances per payment account and full transaction history.'],
     'reports' => ['Reports', 'A7', 'chart-column', 'Sales, profit & loss, stock, purchase, expense and product performance reports.'],
     'staff' => ['Staff Management', 'A8', 'users', 'Staff accounts, roles and permissions, and activity logs.'],
     'settings' => ['Settings', 'A8', 'settings', 'Shop profile, invoice and receipt options, payment accounts and password.'],

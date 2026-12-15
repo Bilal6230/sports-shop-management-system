@@ -5,5 +5,5 @@
 @props(['expr', 'names'])
 
 @foreach ($names as $name)
-    <x-icon :name="$name" x-show="{{ $expr }} === '{{ $name }}'" {{ $attributes }} />
+    <x-icon :name="$name" x-show="({{ $expr }}) === '{{ $name }}'" {{ $attributes }} />
 @endforeach
