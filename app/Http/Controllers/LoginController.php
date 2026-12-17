@@ -24,11 +24,16 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        // Remember who signed in so the prototype can show what each role sees.
+        $request->session()->put('demo_user', $request->string('username')->lower()->toString());
+
         return redirect()->route('pos')->with('toast', 'Welcome back! The register is ready.');
     }
 
-    public function destroy(): RedirectResponse
+    public function destroy(Request $request): RedirectResponse
     {
+        $request->session()->forget('demo_user');
+
         return redirect()->route('login');
     }
 }

@@ -296,4 +296,28 @@ class PrototypeScreensTest extends TestCase
 
         $this->get('/settings?section=receipt')->assertOk()->assertViewHas('section', 'receipt');
     }
+
+    public function test_owner_sees_margins_and_can_bargain_down_to_cost(): void
+    {
+        $this->get('/pos')
+            ->assertOk()
+            ->assertViewHas('seller', fn ($s) => $s['role'] === 'Owner' && $s['canSeeMargin'] && $s['canGoToCost']);
+    }
+
+    public function test_cashier_cannot_see_margins_or_bargain_past_the_limit(): void
+    {
+        $this->post('/login', ['username' => 'ali', 'password' => 'secret']);
+
+        $this->get('/pos')
+            ->assertOk()
+            ->assertViewHas('seller', fn ($s) => $s['name'] === 'Ali R.' && ! $s['canSeeMargin'] && ! $s['canGoToCost'] && $s['maxDiscountPercent'] === 10);
+    }
+
+    public function test_every_product_sells_above_cost(): void
+    {
+        foreach (DemoProducts::all() as $product) {
+            $this->assertGreaterThan($product['purchase_price'], $product['retail_price'], $product['name']);
+            $this->assertGreaterThanOrEqual($product['purchase_price'], $product['wholesale_price'], $product['name']);
+        }
+    }
 }

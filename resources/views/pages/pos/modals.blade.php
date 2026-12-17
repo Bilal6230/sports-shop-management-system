@@ -1,3 +1,60 @@
+{{-- Bargain one line's price --}}
+<x-ui.modal show="bargainLine" title="Bargain price" width="max-w-md">
+    <template x-if="bargainLine">
+        <form x-on:submit.prevent="applyBargain()" class="space-y-5 p-6">
+            <div>
+                <p class="font-medium text-zinc-900 dark:text-white" x-text="bargainLine.name"></p>
+                <p class="tabular text-xs text-zinc-500"><span x-text="bargainLine.code"></span> · <span x-text="bargainLine.qty"></span> in cart · <span class="capitalize" x-text="priceMode"></span> price <span x-text="rs(price(bargainLine.product))"></span></p>
+            </div>
+
+            {{-- Price range: cost on the left, list price on the right --}}
+            <template x-if="marginVisible">
+                <div>
+                    <div class="grid grid-cols-3 gap-2 text-xs">
+                        <div class="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-800/60"><p class="text-zinc-500">Cost</p><p class="tabular mt-0.5 text-sm font-semibold" x-text="rs(cost(bargainLine))"></p></div>
+                        <div class="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-800/60"><p class="text-zinc-500">Price</p><p class="tabular mt-0.5 text-sm font-semibold" x-text="rs(price(bargainLine.product))"></p></div>
+                        <div class="rounded-xl bg-brand-50 p-2.5 dark:bg-brand-500/10"><p class="text-brand-800 dark:text-brand-300">Room to bargain</p><p class="tabular mt-0.5 text-sm font-semibold text-brand-800 dark:text-brand-300" x-text="rs(price(bargainLine.product) - floorPrice(bargainLine))"></p></div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="relative h-2 rounded-full bg-gradient-to-r from-red-400 via-amber-400 to-brand-500">
+                            <span class="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-zinc-900 shadow transition-all dark:border-zinc-900 dark:bg-white"
+                                x-bind:style="`left: ${Math.min(100, Math.max(0, (bargainPrice - cost(bargainLine)) / Math.max(1, price(bargainLine.product) - cost(bargainLine)) * 100))}%`"></span>
+                        </div>
+                        <div class="tabular mt-1.5 flex justify-between text-[11px] text-zinc-500"><span>Cost</span><span>Price</span></div>
+                    </div>
+                </div>
+            </template>
+
+            <div>
+                <label for="bargain-price" class="text-sm font-medium text-zinc-700 dark:text-zinc-300">Agreed price per item</label>
+                <div class="relative mt-1.5">
+                    <span class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-lg font-medium text-zinc-400">Rs.</span>
+                    <input id="bargain-price" type="number" min="0" step="10" inputmode="numeric" x-model="bargainInput" data-autofocus x-on:focus="$el.select()" class="field tabular h-14 pl-14 text-2xl font-semibold" x-bind:class="bargainError && 'border-red-400 focus:border-red-500 focus:ring-red-500/15'">
+                </div>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    @foreach ([5 => '−5%', 10 => '−10%'] as $off => $label)
+                        <button type="button" x-on:click="bargainPreset({{ $off }})" class="h-8 rounded-lg border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">{{ $label }}</button>
+                    @endforeach
+                    <button type="button" x-on:click="bargainPreset('floor')" class="h-8 rounded-lg border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">Lowest</button>
+                    <button type="button" x-on:click="bargainInput = price(bargainLine.product)" class="h-8 rounded-lg px-3 text-sm font-medium text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800">Full price</button>
+                </div>
+                <p x-show="bargainError" x-text="bargainError" class="mt-2 text-xs font-medium text-red-600 dark:text-red-400"></p>
+                <template x-if="! bargainError">
+                    <p class="mt-2 text-xs text-zinc-500">
+                        <span x-show="marginVisible">Profit <span class="tabular font-medium" x-bind:class="margin(bargainLine, bargainPrice).percent < 15 ? 'text-amber-700 dark:text-amber-400' : 'text-brand-700 dark:text-brand-400'" x-text="rs(margin(bargainLine, bargainPrice).amount) + ' each (' + Math.round(margin(bargainLine, bargainPrice).percent) + '%)'"></span> · </span>
+                        Customer saves <span class="tabular font-medium text-zinc-700 dark:text-zinc-300" x-text="rs((price(bargainLine.product) - bargainPrice) * bargainLine.qty)"></span><span x-show="! marginVisible"> · lowest you can go is <span class="tabular font-medium text-zinc-700 dark:text-zinc-300" x-text="rs(floorPrice(bargainLine))"></span></span>
+                    </p>
+                </template>
+            </div>
+
+            <div class="flex justify-end gap-2 border-t border-zinc-100 pt-5 dark:border-zinc-800">
+                <x-ui.button variant="secondary" x-on:click="bargainLine = null">Cancel</x-ui.button>
+                <x-ui.button type="submit" icon="check" x-bind:disabled="!! bargainError">Use this price</x-ui.button>
+            </div>
+        </form>
+    </template>
+</x-ui.modal>
+
 {{-- Discount --}}
 <x-ui.modal show="discountOpen" title="Bill discount" description="Applies to the whole bill." width="max-w-md">
     <form x-on:submit.prevent="applyDiscount()" class="space-y-5 p-6">
@@ -14,7 +71,14 @@
                 @endforeach
             </div>
             <p x-show="discountError" x-text="discountError" class="mt-2 text-xs font-medium text-red-600 dark:text-red-400"></p>
-            <p x-show="! discountError" class="mt-2 text-xs text-zinc-500">Your role can give up to <span x-text="maxDiscountPercent"></span>% off.</p>
+            <p x-show="! discountError" class="mt-2 text-xs text-zinc-500">You can take off up to <span class="tabular font-medium text-zinc-700 dark:text-zinc-300" x-text="rs(billRoom)"></span> on this bill.</p>
+            <template x-if="marginVisible">
+                <div class="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-zinc-50 p-3 text-xs dark:bg-zinc-800/60">
+                    <div><p class="text-zinc-500">Cost of items</p><p class="tabular mt-0.5 font-semibold" x-text="rs(costTotal)"></p></div>
+                    <div><p class="text-zinc-500">Bill after discount</p><p class="tabular mt-0.5 font-semibold" x-text="rs(Math.max(0, subtotal - discountPreview))"></p></div>
+                    <div><p class="text-zinc-500">Profit left</p><p class="tabular mt-0.5 font-semibold" x-bind:class="subtotal - discountPreview - costTotal <= 0 ? 'text-red-600 dark:text-red-400' : 'text-brand-700 dark:text-brand-400'" x-text="rs(subtotal - discountPreview - costTotal)"></p></div>
+                </div>
+            </template>
         </div>
         <div class="flex justify-end gap-2 border-t border-zinc-100 pt-5 dark:border-zinc-800">
             <x-ui.button variant="ghost" x-on:click="discountInput = 0; applyDiscount()">Remove</x-ui.button>
@@ -137,7 +201,7 @@
                 <thead><tr class="text-left"><th class="font-semibold">Item</th><th class="text-right font-semibold">Qty</th><th class="text-right font-semibold">Amount</th></tr></thead>
                 <tbody>
                     <template x-for="line in lastSale.lines" :key="line.code">
-                        <tr class="align-top"><td class="py-0.5 pr-1"><span x-text="line.name"></span><br><span class="text-[0.9em]" x-text="rs(line.price)"></span></td><td class="text-right" x-text="line.qty"></td><td class="text-right" x-text="rs(line.total)"></td></tr>
+                        <tr class="align-top"><td class="py-0.5 pr-1"><span x-text="line.name"></span><br><span class="text-[0.9em]" x-text="rs(line.price)"></span><span x-show="line.price < line.listPrice" class="text-[0.9em]" x-text="' (was ' + rs(line.listPrice) + ')'"></span></td><td class="text-right" x-text="line.qty"></td><td class="text-right" x-text="rs(line.total)"></td></tr>
                     </template>
                 </tbody>
             </table>

@@ -35,7 +35,11 @@ class DemoPurchases
         };
 
         $products = DemoProducts::all();
+        // The latest purchase is from midday today, or yesterday when it isn't midday yet.
         $time = Carbon::today()->setTime(12, 20);
+        if ($time->greaterThan(Carbon::now()->subMinutes(30))) {
+            $time->subDay();
+        }
         $purchases = [];
 
         for ($i = 0; $i < 22; $i++) {
