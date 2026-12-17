@@ -11,7 +11,7 @@
     @endphp
 
     <div
-        x-data="pos(@js(['products' => $products, 'nextInvoice' => $nextInvoice]))"
+        x-data="pos(@js(['products' => $products, 'nextInvoice' => $nextInvoice, 'seller' => $seller]))"
         x-on:keydown.window="onKey($event)"
         class="flex h-[calc(100dvh-4rem)]"
     >
@@ -112,6 +112,7 @@
                 <span class="flex items-center gap-1.5"><x-ui.kbd>F4</x-ui.kbd> Discount</span>
                 <span class="flex items-center gap-1.5"><x-ui.kbd>F8</x-ui.kbd> Pay</span>
                 <span class="flex items-center gap-1.5"><x-ui.kbd>F9</x-ui.kbd> Price list</span>
+                @if ($seller['canSeeMargin'])<span class="flex items-center gap-1.5"><x-ui.kbd>F6</x-ui.kbd> Margin</span>@endif
                 <span class="flex items-center gap-1.5"><x-ui.kbd>Shift</x-ui.kbd><x-ui.kbd>Del</x-ui.kbd> Clear</span>
                 <span class="ml-auto hidden items-center gap-1.5 2xl:flex"><x-icon name="scan-barcode" class="size-4" /> Scanner ready: scan any barcode to add it</span>
             </div>

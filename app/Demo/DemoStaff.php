@@ -16,7 +16,8 @@ class DemoStaff
     public const PERMISSIONS = [
         'Sales' => [
             'pos.sell' => ['Make sales at the POS', 'Search products, take payment and print receipts.'],
-            'pos.discount' => ['Give discounts above 10%', 'Cashiers can always give up to 10%.'],
+            'pos.margin' => ['See cost price and margin', 'Shows the cost and how much room there is to bargain on each item.'],
+            'pos.discount' => ['Bargain down to cost price', 'Without this, staff can only go down to the cashier discount limit.'],
             'pos.wholesale' => ['Sell at wholesale price', 'Switch a cart line to the wholesale price.'],
             'sales.return' => ['Process returns and exchanges', 'Refund money and put items back in stock.'],
             'sales.view' => ['See all sales history', 'Without this, staff only see their own sales.'],
@@ -45,10 +46,25 @@ class DemoStaff
         return [
             ['key' => 'owner', 'name' => 'Owner', 'description' => 'Full access to everything, including staff and settings.', 'locked' => true, 'permissions' => $all],
             ['key' => 'manager', 'name' => 'Manager', 'description' => 'Runs the shop day to day: stock, purchases, returns and reports.', 'locked' => false,
-                'permissions' => ['pos.sell', 'pos.discount', 'pos.wholesale', 'sales.return', 'sales.view', 'products.manage', 'inventory.adjust', 'purchases.manage', 'expenses.manage', 'cash.view', 'reports.view']],
+                'permissions' => ['pos.sell', 'pos.margin', 'pos.discount', 'pos.wholesale', 'sales.return', 'sales.view', 'products.manage', 'inventory.adjust', 'purchases.manage', 'expenses.manage', 'cash.view', 'reports.view']],
             ['key' => 'cashier', 'name' => 'Cashier', 'description' => 'Makes sales at the counter and sees their own sales.', 'locked' => false,
                 'permissions' => ['pos.sell']],
         ];
+    }
+
+    /**
+     * The demo user for a username, falling back to the owner, with their
+     * role's permissions. Stage B reads this from the signed-in user.
+     *
+     * @return array<string, mixed>
+     */
+    public static function user(?string $username): array
+    {
+        $staff = collect(self::all());
+        $user = $staff->firstWhere('username', strtolower((string) $username)) ?? $staff->first();
+        $role = collect(self::roles())->firstWhere('key', $user['role']);
+
+        return [...$user, 'role_name' => $role['name'], 'permissions' => $role['permissions']];
     }
 
     /** @return list<array<string, mixed>> */

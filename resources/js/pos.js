@@ -12,14 +12,25 @@ const PAYMENT_METHODS = [
     { id: 'easypaisa', label: 'Easypaisa', icon: 'smartphone' },
 ];
 
-// Demo rule: a cashier may give up to 10% off a bill without a manager.
-const MAX_DISCOUNT_PERCENT = 10;
+const MARGIN_KEY = 'ssms.pos.margin';
 
-export default function pos({ products, nextInvoice }) {
+/**
+ * Bargaining rules. Nobody can sell below cost. Staff with the
+ * "Bargain down to cost price" permission can go all the way to cost; others
+ * stop at the cashier discount limit (Settings → Sales rules).
+ */
+export default function pos({ products, nextInvoice, seller }) {
     return {
         products,
+        seller,
         methods: PAYMENT_METHODS,
-        maxDiscountPercent: MAX_DISCOUNT_PERCENT,
+        maxDiscountPercent: seller.maxDiscountPercent,
+
+        // Cost and margin are hidden until switched on, because customers can see the screen.
+        showMargin: false,
+
+        bargainLine: null,
+        bargainInput: '',
 
         query: '',
         category: 'all',
@@ -52,6 +63,14 @@ export default function pos({ products, nextInvoice }) {
                 this.add(product);
                 window.history.replaceState({}, '', window.location.pathname);
             }
+            this.showMargin = seller.canSeeMargin && localStorage.getItem(MARGIN_KEY) === '1';
+            this.$watch('showMargin', (on) => localStorage.setItem(MARGIN_KEY, on ? '1' : '0'));
+            // Bargained prices were agreed against one price list, so switching lists resets them.
+            this.$watch('priceMode', () => {
+                if (!this.cart.some((l) => l.bargained !== null)) return;
+                for (const line of this.cart) line.bargained = null;
+                this.toast('Bargained prices were reset for the new price list.', 'warning');
+            });
             this.$nextTick(() => this.$refs.search?.focus());
         },
 
@@ -109,7 +128,7 @@ export default function pos({ products, nextInvoice }) {
             if (line) {
                 this.setQty(line, line.qty + 1);
             } else {
-                this.cart.unshift({ id: product.id, name: product.name, code: product.code, stock: product.stock, qty: 1, product });
+                this.cart.unshift({ id: product.id, name: product.name, code: product.code, stock: product.stock, qty: 1, product, bargained: null });
             }
             this.flash = product.id;
             setTimeout(() => (this.flash = null), 450);
@@ -129,9 +148,116 @@ export default function pos({ products, nextInvoice }) {
             this.cart = this.cart.filter((l) => l !== line);
         },
 
-        lineTotal(line) {
-            return this.price(line.product) * line.qty;
+        // Price per item on this line: the bargained price if one was agreed.
+        unitPrice(line) {
+            return line.bargained ?? this.price(line.product);
         },
+
+        lineTotal(line) {
+            return this.unitPrice(line) * line.qty;
+        },
+
+        // ---- Margin and bargaining ---------------------------------------
+
+        get marginVisible() {
+            return this.seller.canSeeMargin && this.showMargin;
+        },
+
+        toggleMargin() {
+            if (!this.seller.canSeeMargin) return;
+            this.showMargin = !this.showMargin;
+        },
+
+        cost(line) {
+            return line.product.purchase_price;
+        },
+
+        // Lowest price per item this user may agree for a line.
+        floorPrice(line) {
+            const cost = this.cost(line);
+            if (this.seller.canGoToCost) return cost;
+            return Math.max(cost, Math.ceil(this.price(line.product) * (1 - this.maxDiscountPercent / 100)));
+        },
+
+        // Profit per item at a price, and as a share of that price.
+        margin(line, price = this.unitPrice(line)) {
+            const amount = price - this.cost(line);
+            return { amount, percent: price > 0 ? (amount / price) * 100 : 0 };
+        },
+
+        // Green while there's plenty of room, amber when it gets thin, red at cost.
+        marginTone(percent) {
+            if (percent <= 0.5) return 'red';
+            if (percent < 15) return 'amber';
+            return 'brand';
+        },
+
+        get costTotal() {
+            return this.cart.reduce((sum, l) => sum + this.cost(l) * l.qty, 0);
+        },
+
+        get profit() {
+            const amount = this.total - this.costTotal;
+            return { amount, percent: this.total > 0 ? (amount / this.total) * 100 : 0 };
+        },
+
+        // Most the whole bill can still come down without going below cost
+        // (or past the user's limit), after any bargained line prices.
+        get billRoom() {
+            const floor = this.cart.reduce((sum, l) => sum + this.floorPrice(l) * l.qty, 0);
+            const limit = this.seller.canGoToCost ? Infinity : Math.floor((this.cart.reduce((sum, l) => sum + this.price(l.product) * l.qty, 0) * this.maxDiscountPercent) / 100) - this.lineSavings;
+            return Math.max(0, Math.min(this.subtotal - floor, limit));
+        },
+
+        // Money already taken off by bargained line prices.
+        get lineSavings() {
+            return this.cart.reduce((sum, l) => sum + (this.price(l.product) - this.unitPrice(l)) * l.qty, 0);
+        },
+
+        openBargain(line) {
+            this.bargainLine = line;
+            this.bargainInput = this.unitPrice(line);
+        },
+
+        get bargainPrice() {
+            return Math.round(Number(this.bargainInput) || 0);
+        },
+
+        get bargainError() {
+            const line = this.bargainLine;
+            if (!line) return null;
+            const price = this.bargainPrice;
+            const list = this.price(line.product);
+            if (price <= 0) return 'Enter the price per item.';
+            if (price > list) return `That's above the ${this.priceMode} price of ${this.rs(list)}.`;
+            if (price < this.cost(line) && this.seller.canSeeMargin) return `That's below the cost of ${this.rs(this.cost(line))}. You'd lose ${this.rs(this.cost(line) - price)} on each.`;
+            if (price < this.floorPrice(line)) {
+                return this.seller.canGoToCost || this.floorPrice(line) === this.cost(line)
+                    ? `The lowest price for this item is ${this.rs(this.floorPrice(line))}.`
+                    : `You can go down to ${this.rs(this.floorPrice(line))} (${this.maxDiscountPercent}% off). Ask a manager to go lower.`;
+            }
+            return null;
+        },
+
+        bargainPreset(percentOff) {
+            const line = this.bargainLine;
+            const list = this.price(line.product);
+            this.bargainInput = percentOff === 'floor' ? this.floorPrice(line) : Math.max(this.floorPrice(line), Math.round((list * (1 - percentOff / 100)) / 10) * 10);
+        },
+
+        applyBargain() {
+            if (this.bargainError) return;
+            const line = this.bargainLine;
+            const list = this.price(line.product);
+            line.bargained = this.bargainPrice === list ? null : this.bargainPrice;
+            // A bill discount taken earlier may now go below cost; drop it so the total stays safe.
+            if (this.discountAmount > this.billRoom) {
+                this.discount = { type: 'percent', value: 0 };
+                this.toast('Bill discount removed, because with this price it would go below cost.', 'warning');
+            }
+            this.bargainLine = null;
+        },
+
 
         get itemCount() {
             return this.cart.reduce((sum, l) => sum + l.qty, 0);
@@ -167,12 +293,19 @@ export default function pos({ products, nextInvoice }) {
             this.discountOpen = true;
         },
 
+        get discountPreview() {
+            const value = Number(this.discountInput) || 0;
+            return Math.round(this.discountType === 'percent' ? (this.subtotal * value) / 100 : value);
+        },
+
         get discountError() {
             const value = Number(this.discountInput) || 0;
             if (value < 0) return 'Discount cannot be negative.';
-            const percent = this.discountType === 'percent' ? value : (value / Math.max(this.subtotal, 1)) * 100;
-            if (percent > this.maxDiscountPercent) return `Cashiers can give up to ${this.maxDiscountPercent}%. Ask a manager for more.`;
-            return null;
+            if (this.discountPreview <= this.billRoom) return null;
+            if (this.seller.canSeeMargin && this.subtotal - this.discountPreview < this.costTotal) {
+                return `That takes the bill below cost. The most you can take off is ${this.rs(this.billRoom)}.`;
+            }
+            return `You can take off up to ${this.rs(this.billRoom)} (${this.maxDiscountPercent}% of the bill). Ask a manager for more.`;
         },
 
         applyDiscount() {
@@ -228,7 +361,7 @@ export default function pos({ products, nextInvoice }) {
                     invoice: this.invoiceNo,
                     date: new Date().toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' }),
                     priceMode: this.priceMode,
-                    lines: this.cart.map((l) => ({ name: l.name, code: l.code, qty: l.qty, price: this.price(l.product), total: this.lineTotal(l) })),
+                    lines: this.cart.map((l) => ({ name: l.name, code: l.code, qty: l.qty, price: this.unitPrice(l), listPrice: this.price(l.product), total: this.lineTotal(l) })),
                     itemCount: this.itemCount,
                     subtotal: this.subtotal,
                     discount: this.discountAmount,
@@ -261,7 +394,7 @@ export default function pos({ products, nextInvoice }) {
         // ---- Keyboard --------------------------------------------------
 
         get anyModal() {
-            return this.discountOpen || this.payOpen || this.clearOpen || this.doneOpen;
+            return this.discountOpen || this.payOpen || this.clearOpen || this.doneOpen || !!this.bargainLine;
         },
 
         onKey(event) {
@@ -274,6 +407,9 @@ export default function pos({ products, nextInvoice }) {
             } else if (event.key === 'F8') {
                 event.preventDefault();
                 this.payOpen ? this.complete() : !this.anyModal && this.openPay();
+            } else if (event.key === 'F6' && !this.anyModal) {
+                event.preventDefault();
+                this.toggleMargin();
             } else if (event.key === 'F9' && !this.anyModal) {
                 event.preventDefault();
                 this.priceMode = this.priceMode === 'retail' ? 'wholesale' : 'retail';
