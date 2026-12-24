@@ -21,6 +21,40 @@ export function when(iso) {
 
 export const longDate = (iso) => new Date(iso).toLocaleString('en-PK', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+/**
+ * Send a change to the server as JSON. Returns `{ data }` when it worked, or
+ * `{ errors, message }` when it didn't: `errors` has one message per field.
+ */
+export async function send(method, url, body = {}) {
+    let response;
+    try {
+        response = await fetch(url, {
+            method,
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            },
+            body: JSON.stringify(body),
+        });
+    } catch {
+        return { errors: {}, message: 'Can’t reach the server. Check the connection and try again.' };
+    }
+
+    // Signed out, deactivated or an expired page: loading it again shows the sign-in screen.
+    if (response.status === 401 || response.status === 419) {
+        window.location.reload();
+        return { errors: {}, message: 'You were signed out. Sign in again.' };
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) return { data };
+
+    const errors = Object.fromEntries(Object.entries(data.errors ?? {}).map(([field, messages]) => [field, messages[0]]));
+    const message = { 403: 'You’re not allowed to do that.', 422: Object.values(errors)[0] }[response.status];
+    return { errors, message: message ?? 'Something went wrong. Nothing was saved.' };
+}
+
 export function downloadCsv(name, rows) {
     const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\n');
     const link = document.createElement('a');

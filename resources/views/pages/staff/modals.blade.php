@@ -16,7 +16,7 @@
                             <input id="st-username" x-model="form.username" class="field pl-8 font-mono lowercase" placeholder="bilal" autocapitalize="none" spellcheck="false" x-bind:class="error('username') && 'border-red-400'">
                         </div>
                         <p x-show="error('username')" x-text="error('username')" class="text-xs font-medium text-red-600 dark:text-red-400"></p>
-                        <p x-show="! error('username')" class="text-xs text-zinc-500">Used to sign in. Staff can't change it.</p>
+                        <p x-show="! error('username')" class="text-xs text-zinc-500">Used to sign in. Only you and other staff managers can change it.</p>
                     </div>
                     <div class="space-y-1.5">
                         <label for="st-phone" class="text-sm font-medium text-zinc-700 dark:text-zinc-300">Phone <span class="font-normal text-zinc-400">(optional)</span></label>
@@ -27,9 +27,9 @@
 
                 <fieldset class="space-y-1.5">
                     <legend class="text-sm font-medium text-zinc-700 dark:text-zinc-300">Role</legend>
-                    <p x-show="form.id === 1" class="pt-1 text-sm text-zinc-500">The owner's role can't be changed.</p>
-                    <div x-show="form.id !== 1" class="grid gap-2 pt-1.5 sm:grid-cols-2">
-                        <template x-for="r in roles.filter((r) => ! r.locked)" :key="r.key">
+                    <p x-show="form.is_self" class="pt-1 text-sm text-zinc-500">You can't change your own role.</p>
+                    <div x-show="! form.is_self" class="grid gap-2 pt-1.5 sm:grid-cols-2">
+                        <template x-for="r in roles.filter((r) => r.assignable)" :key="r.key">
                             <label class="cursor-pointer rounded-xl border p-3.5 transition" x-bind:class="form.role === r.key ? 'border-brand-500 bg-brand-50/60 ring-4 ring-brand-500/10 dark:bg-brand-500/10' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700'">
                                 <input type="radio" name="st-role" x-bind:value="r.key" x-model="form.role" class="sr-only">
                                 <span class="flex items-center justify-between">
@@ -65,7 +65,7 @@
             </div>
             <div class="flex justify-end gap-2 border-t border-zinc-100 px-6 py-4 dark:border-zinc-800">
                 <x-ui.button variant="secondary" x-on:click="formOpen = false">Cancel</x-ui.button>
-                <x-ui.button type="submit" icon="check"><span x-text="form.id ? 'Save changes' : 'Add staff'"></span></x-ui.button>
+                <x-ui.button type="submit" icon="check" x-bind:disabled="saving"><span x-text="form.id ? 'Save changes' : 'Add staff'"></span></x-ui.button>
             </div>
         </form>
     </template>
@@ -83,7 +83,7 @@
             </div>
             <div class="mt-6 flex justify-end gap-2">
                 <x-ui.button variant="secondary" x-on:click="resetTarget = null">Cancel</x-ui.button>
-                <x-ui.button icon="key-round" x-on:click="confirmReset()">Reset password</x-ui.button>
+                <x-ui.button icon="key-round" x-bind:disabled="saving" x-on:click="confirmReset()">Reset password</x-ui.button>
             </div>
         </div>
     </template>
@@ -97,8 +97,8 @@
             <p x-show="! statusTarget.is_active" class="text-sm text-zinc-600 dark:text-zinc-400"><span class="font-medium text-zinc-900 dark:text-white" x-text="statusTarget.name"></span> will be able to sign in again with their old password.</p>
             <div class="mt-6 flex justify-end gap-2">
                 <x-ui.button variant="secondary" x-on:click="statusTarget = null">Cancel</x-ui.button>
-                <span x-show="statusTarget.is_active"><x-ui.button variant="danger" icon="user-x" x-on:click="confirmStatus()">Deactivate</x-ui.button></span>
-                <span x-show="! statusTarget.is_active"><x-ui.button icon="user-check" x-on:click="confirmStatus()">Reactivate</x-ui.button></span>
+                <span x-show="statusTarget.is_active"><x-ui.button variant="danger" icon="user-x" x-bind:disabled="saving" x-on:click="confirmStatus()">Deactivate</x-ui.button></span>
+                <span x-show="! statusTarget.is_active"><x-ui.button icon="user-check" x-bind:disabled="saving" x-on:click="confirmStatus()">Reactivate</x-ui.button></span>
             </div>
         </div>
     </template>

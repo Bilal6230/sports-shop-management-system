@@ -8,31 +8,23 @@ use App\Demo\DemoInventory;
 use App\Demo\DemoProducts;
 use App\Demo\DemoPurchases;
 use App\Demo\DemoSales;
-use App\Demo\DemoStaff;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+/**
+ * The screens that still run on dummy data, as the owner sees them.
+ */
 class PrototypeScreensTest extends TestCase
 {
-    public function test_home_redirects_to_login(): void
-    {
-        $this->get('/')->assertRedirect('/login');
-    }
+    use RefreshDatabase;
 
-    public function test_login_screen_renders(): void
+    protected function setUp(): void
     {
-        $this->get('/login')->assertOk()->assertSee('Welcome back');
-    }
+        parent::setUp();
 
-    public function test_login_requires_username_and_password(): void
-    {
-        $this->post('/login', [])->assertSessionHasErrors(['username', 'password']);
-    }
-
-    public function test_any_credentials_sign_in_to_the_pos(): void
-    {
-        $this->post('/login', ['username' => 'owner', 'password' => 'secret'])
-            ->assertRedirect(route('pos'));
+        $this->actingAs(User::factory()->role('owner')->create());
     }
 
     public function test_pos_lists_demo_products(): void
@@ -238,51 +230,6 @@ class PrototypeScreensTest extends TestCase
         $this->get('/preview/404')->assertNotFound()->assertSee('Page not found');
     }
 
-    public function test_staff_page_lists_accounts_roles_and_activity(): void
-    {
-        $this->get('/staff')
-            ->assertOk()
-            ->assertSee('Add staff')
-            ->assertSee('Imran Sheikh')
-            ->assertSee('Roles &amp; permissions', false)
-            ->assertSee('Process returns and exchanges');
-
-        $this->get('/staff?tab=activity')->assertOk()->assertViewHas('tab', 'activity');
-        $this->get('/staff?tab=nope')->assertOk()->assertViewHas('tab', 'accounts');
-    }
-
-    public function test_owner_role_has_every_permission_and_usernames_are_unique(): void
-    {
-        $all = collect(DemoStaff::PERMISSIONS)->flatMap(fn ($group) => array_keys($group));
-        $roles = collect(DemoStaff::roles())->keyBy('key');
-
-        $this->assertEqualsCanonicalizing($all->all(), $roles['owner']['permissions']);
-        $this->assertTrue($roles['owner']['locked']);
-        foreach ($roles as $role) {
-            $this->assertEmpty(array_diff($role['permissions'], $all->all()), "{$role['key']} has an unknown permission");
-        }
-
-        $staff = collect(DemoStaff::all());
-        $this->assertSame($staff->count(), $staff->pluck('username')->unique()->count());
-        $this->assertSame(1, $staff->where('role', 'owner')->count());
-        $this->assertEmpty($staff->pluck('role')->diff($roles->keys()));
-    }
-
-    public function test_staff_activity_is_newest_first_and_points_at_real_staff(): void
-    {
-        $activity = DemoStaff::activity();
-        $ids = collect(DemoStaff::all())->pluck('id');
-
-        $this->assertNotEmpty($activity);
-        $times = array_column($activity, 'created_at');
-        $sorted = $times;
-        rsort($sorted);
-        $this->assertSame($sorted, $times);
-        $this->assertEmpty(collect($activity)->pluck('user_id')->diff($ids));
-        $this->assertSame(count($activity), collect($activity)->pluck('id')->unique()->count());
-        $this->assertTrue(collect($activity)->every(fn ($a) => $a['created_at'] <= now()->toIso8601String()));
-    }
-
     public function test_settings_page_shows_every_section(): void
     {
         $this->get('/settings')
@@ -295,22 +242,6 @@ class PrototypeScreensTest extends TestCase
             ->assertSee(config('shop.name'));
 
         $this->get('/settings?section=receipt')->assertOk()->assertViewHas('section', 'receipt');
-    }
-
-    public function test_owner_sees_margins_and_can_bargain_down_to_cost(): void
-    {
-        $this->get('/pos')
-            ->assertOk()
-            ->assertViewHas('seller', fn ($s) => $s['role'] === 'Owner' && $s['canSeeMargin'] && $s['canGoToCost']);
-    }
-
-    public function test_cashier_cannot_see_margins_or_bargain_past_the_limit(): void
-    {
-        $this->post('/login', ['username' => 'ali', 'password' => 'secret']);
-
-        $this->get('/pos')
-            ->assertOk()
-            ->assertViewHas('seller', fn ($s) => $s['name'] === 'Ali R.' && ! $s['canSeeMargin'] && ! $s['canGoToCost'] && $s['maxDiscountPercent'] === 10);
     }
 
     public function test_every_product_sells_above_cost(): void

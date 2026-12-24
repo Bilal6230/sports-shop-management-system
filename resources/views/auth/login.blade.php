@@ -77,10 +77,12 @@
                     </x-ui.button>
                 </form>
 
-                <div class="mt-8 flex gap-3 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-4 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
-                    <x-icon name="info" class="mt-0.5 size-4 text-zinc-400" />
-                    <p><span class="font-medium text-zinc-800 dark:text-zinc-200">Design preview.</span> Any username and password signs in. Real accounts and roles come in the backend stage.</p>
-                </div>
+                @if (app()->isLocal())
+                    <div class="mt-8 flex gap-3 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-4 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+                        <x-icon name="info" class="mt-0.5 size-4 text-zinc-400" />
+                        <p><span class="font-medium text-zinc-800 dark:text-zinc-200">Test accounts.</span> Sign in as <code>owner</code>, <code>imran</code> (manager) or <code>ali</code> (cashier) with the password <code>{{ \Database\Seeders\DatabaseSeeder::PASSWORD }}</code>. This box only shows on a development computer.</p>
+                    </div>
+                @endif
             </div>
         </section>
     </div>

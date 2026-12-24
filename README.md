@@ -2,13 +2,16 @@
 
 A POS-first management system for a single sports shop: billing, stock, purchases, sales history, expenses, cash and reports. Built with Laravel 13, Blade, Tailwind CSS 4 and Alpine.js.
 
-## Current stage: frontend prototype (Stage A)
+## Current stage: making the screens live (Stage B)
 
-The screens are being designed first, on dummy data, so the client can approve the look and flow before the backend is built.
+The client approved the screens, so each module is now moving from dummy data to the real database, one at a time.
 
-- Dummy data lives in `app/Demo`. Each class returns records with the same fields the real tables will have, so Stage B only swaps the data source.
-- Login accepts any username and password.
-- Nothing is saved yet. Completing a sale only simulates saving.
+| Phase | Module | Status |
+| --- | --- | --- |
+| B1 | Login, staff accounts, roles and permissions, activity log, My account | Live |
+| Next | Shop settings, products and stock, purchases, sales, expenses, cash, reports | Still on dummy data from `app/Demo` |
+
+### Screens (Stage A)
 
 | Phase | Screens | Status |
 | --- | --- | --- |
@@ -30,11 +33,29 @@ composer install
 npm install
 cp .env.example .env
 php artisan key:generate
-npm run build      # or `npm run dev` while working on the UI
+php artisan migrate --seed   # creates the tables and the test accounts
+npm run build                # or `npm run dev` while working on the UI
 php artisan serve
 ```
 
-Open http://127.0.0.1:8000. No database is needed for the prototype.
+Open http://127.0.0.1:8000. MySQL must be running (start it in Laragon). `migrate` offers to create the `sports_shop` database if it doesn't exist.
+
+The seeder adds test accounts, all with the password `password`: `owner`, `imran` (manager), `ali` and `sana` (cashiers), and `usman` (deactivated). It only does this when `APP_ENV=local`.
+
+### Setting up the real shop
+
+Set `APP_ENV=production` and `APP_DEBUG=false` in `.env`, then:
+
+```bash
+php artisan migrate --force
+php artisan shop:create-owner   # asks for the owner's name, username and password
+```
+
+The owner adds everyone else in Staff Management.
+
+## Staff roles
+
+What each role can do is stored in the database and edited by the owner in Staff Management → Roles. The list of permissions is in `app/Support/Permissions.php`; each one is also a Laravel ability, so use `can:reports.view` on routes and `@can('reports.view')` in views. The owner always has every permission.
 
 ## Useful pages
 
@@ -42,8 +63,9 @@ Open http://127.0.0.1:8000. No database is needed for the prototype.
 | --- | --- |
 | `/login` | Sign-in screen |
 | `/pos` | POS / New Sale, the default screen after login |
+| `/settings?section=account` | My account: name, password and devices, for all staff |
 | `/dashboard` | Owner dashboard |
-| `/design-system` | Every UI component in one place, for design review |
+| `/design-system` | Every UI component in one place, for design review (not in production) |
 | `/preview/403`, `/preview/404`, `/preview/500` | Error pages |
 
 ## POS keyboard shortcuts
@@ -62,7 +84,8 @@ Open http://127.0.0.1:8000. No database is needed for the prototype.
 ## Project structure
 
 ```
-app/Demo/                      Dummy data for Stage A
+app/Demo/                      Dummy data for modules that aren't live yet
+app/Support/Permissions.php    Everything a role can be allowed to do
 app/View/Components/Icon.php   Inline Lucide icons (<x-icon name="..."/>)
 config/shop.php                Shop details and sidebar navigation
 resources/css/app.css          Design tokens and base styles

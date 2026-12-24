@@ -8,14 +8,14 @@
     @endphp
 
     <div class="mx-auto max-w-[1440px] space-y-6">
-        <x-ui.page-header :title="$greeting.', Shop Owner'" description="Here is how the shop is doing today.">
+        <x-ui.page-header :title="$greeting.', '.auth()->user()->name" description="Here is how the shop is doing today.">
             <x-slot:actions>
                 <div class="flex h-10 items-center rounded-(--radius-control) bg-zinc-100 p-1 text-sm dark:bg-zinc-900" x-data="{ range: 'today' }">
                     @foreach (['today' => 'Today', 'week' => 'This week', 'month' => 'This month'] as $key => $label)
                         <button type="button" x-on:click="range = '{{ $key }}'; {{ $key === 'today' ? '' : "\$store.toasts.push('Other periods arrive with live data in the backend stage.', { type: 'warning' })" }}" x-bind:class="range === '{{ $key }}' ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'" class="h-full rounded-lg px-3 font-medium transition">{{ $label }}</button>
                     @endforeach
                 </div>
-                <x-ui.button :href="route('pos')" icon="scan-barcode">New sale</x-ui.button>
+                @can('pos.sell')<x-ui.button :href="route('pos')" icon="scan-barcode">New sale</x-ui.button>@endcan
             </x-slot:actions>
         </x-ui.page-header>
 
@@ -24,7 +24,7 @@
             <x-ui.stat-card label="Today's sales" :value="rs($today['sales'])" icon="receipt-text" :change="$today['sales_change']" />
             <x-ui.stat-card label="Today's profit" :value="rs($today['profit'])" icon="trending-up" :change="$today['profit_change']" />
             <x-ui.stat-card label="Today's expenses" :value="rs($today['expenses'])" icon="wallet" :change="$today['expenses_change']" :invert="true" />
-            <x-ui.stat-card label="Cash balance" :value="rs($cash['total'])" icon="banknote" hint="Across 4 payment accounts" />
+            @can('cash.view')<x-ui.stat-card label="Cash balance" :value="rs($cash['total'])" icon="banknote" hint="Across 4 payment accounts" />@endcan
         </div>
 
         <div class="grid gap-6 xl:grid-cols-3">
@@ -67,7 +67,7 @@
                         <h2 id="stock-title" class="text-base font-semibold text-zinc-950 dark:text-white">Stock overview</h2>
                         <p class="text-sm text-zinc-500 dark:text-zinc-400">Valued at purchase cost</p>
                     </div>
-                    <a href="{{ route('inventory') }}" class="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400">Inventory</a>
+                    @can('inventory.adjust')<a href="{{ route('inventory') }}" class="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400">Inventory</a>@endcan
                 </div>
                 <div class="mt-5 grid grid-cols-2 gap-4">
                     <div>
@@ -93,6 +93,7 @@
                     </ul>
                 </div>
 
+                @can('cash.view')
                 <div class="mt-auto pt-6">
                     <p class="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">Cash by account</p>
                     <ul class="grid grid-cols-2 gap-2">
@@ -104,6 +105,7 @@
                         @endforeach
                     </ul>
                 </div>
+                @endcan
             </section>
         </div>
 
@@ -172,7 +174,7 @@
                         </li>
                     @endforeach
                 </ul>
-                <x-ui.button variant="soft" class="mt-4 w-full" :href="route('purchases')" icon="truck">Record a purchase</x-ui.button>
+                @can('purchases.manage')<x-ui.button variant="soft" class="mt-4 w-full" :href="route('purchases')" icon="truck">Record a purchase</x-ui.button>@endcan
             </section>
         </div>
 

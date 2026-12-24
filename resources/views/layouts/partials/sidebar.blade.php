@@ -1,4 +1,10 @@
-@php $collapsedClass = 'lg:[.sidebar-collapsed_&]:hidden'; @endphp
+@php
+    $collapsedClass = 'lg:[.sidebar-collapsed_&]:hidden';
+    $user = auth()->user();
+    $navigation = collect(config('shop.navigation'))
+        ->map(fn ($items) => array_filter($items, fn ($item) => $item['permission'] === null || $user->can($item['permission'])))
+        ->filter();
+@endphp
 
 <aside
     x-bind:class="{
@@ -24,7 +30,7 @@
 
     {{-- Navigation --}}
     <nav class="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 py-4">
-        @foreach (config('shop.navigation') as $group => $items)
+        @foreach ($navigation as $group => $items)
             <div>
                 <p class="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500 {{ $collapsedClass }}">{{ $group }}</p>
                 <div class="mx-auto mb-2 hidden h-px w-6 bg-zinc-200 lg:[.sidebar-collapsed_&]:block dark:bg-zinc-800"></div>
@@ -61,11 +67,13 @@
     {{-- Signed-in user --}}
     <div class="border-t border-zinc-200/80 p-3 dark:border-zinc-800">
         <div class="flex items-center gap-3 rounded-xl p-2 lg:[.sidebar-collapsed_&]:justify-center">
-            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-sm font-semibold text-white">SO</span>
-            <div class="min-w-0 flex-1 leading-tight {{ $collapsedClass }}">
-                <p class="truncate text-sm font-semibold text-zinc-900 dark:text-white">Shop Owner</p>
-                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">Administrator</p>
-            </div>
+            <a href="{{ route('settings', ['section' => 'account']) }}" class="group flex min-w-0 flex-1 items-center gap-3 lg:[.sidebar-collapsed_&]:flex-none" title="My account">
+                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-sm font-semibold text-white">{{ $user->initials() }}</span>
+                <span class="min-w-0 flex-1 leading-tight {{ $collapsedClass }}">
+                    <span class="block truncate text-sm font-semibold text-zinc-900 group-hover:underline dark:text-white">{{ $user->name }}</span>
+                    <span class="block truncate text-xs text-zinc-500 dark:text-zinc-400">{{ $user->role->name }}</span>
+                </span>
+            </a>
             <form method="POST" action="{{ route('logout') }}" class="{{ $collapsedClass }}">
                 @csrf
                 <button type="submit" class="grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200" aria-label="Sign out" title="Sign out">

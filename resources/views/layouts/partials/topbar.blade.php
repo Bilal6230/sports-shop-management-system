@@ -27,6 +27,7 @@
             <x-icon name="sun" class="hidden size-[18px] dark:block" />
         </button>
 
+        @can('inventory.adjust')
         <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false">
             <button type="button" x-on:click="open = ! open" class="relative grid size-9 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100" aria-label="Notifications">
                 <x-icon name="bell" class="size-[18px]" />
@@ -44,5 +45,6 @@
                 </a>
             </div>
         </div>
+        @endcan
     </div>
 </header>

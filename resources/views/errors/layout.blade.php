@@ -9,8 +9,8 @@
             <h1 class="mt-6 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">{{ $title }}</h1>
             <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">{{ $message }}</p>
             <div class="mt-8 flex justify-center gap-2">
-                <x-ui.button variant="secondary" icon="chevron-left" x-on:click="history.length > 1 ? history.back() : (location.href = '{{ url('/pos') }}')">Go back</x-ui.button>
-                <x-ui.button href="{{ url('/pos') }}" icon="scan-barcode">Open POS</x-ui.button>
+                <x-ui.button variant="secondary" icon="chevron-left" x-on:click="history.length > 1 ? history.back() : (location.href = '{{ url('/') }}')">Go back</x-ui.button>
+                <x-ui.button href="{{ url('/') }}">Go to start page</x-ui.button>
             </div>
         </div>
     </main>

@@ -1,10 +1,10 @@
 /**
  * Staff Management: staff accounts, roles & permissions, and the activity log.
  *
- * Stage A: runs in the browser on dummy data. In Stage B each save posts to
- * the server, passwords are hashed there and never sent back to the page.
+ * Every change is saved on the server, which checks it again and answers with
+ * the fresh lists.
  */
-import { when, longDate, daysAgo, downloadCsv } from './helpers';
+import { when, longDate, daysAgo, downloadCsv, send } from './helpers';
 
 const PAGE_SIZE = 15;
 
@@ -44,18 +44,21 @@ export const STRENGTH_LABELS = ['', 'Weak', 'Fair', 'Good', 'Strong'];
 /** A temporary password that is easy to read out at the counter. */
 function temporaryPassword() {
     const words = ['Bat', 'Ball', 'Goal', 'Kit', 'Net', 'Pad', 'Run', 'Wicket', 'Racket', 'Shuttle'];
-    const pick = () => words[Math.floor(Math.random() * words.length)];
-    return `${pick()}-${pick()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const random = (max) => crypto.getRandomValues(new Uint32Array(1))[0] % max;
+    const pick = () => words[random(words.length)];
+    return `${pick()}-${pick()}-${1000 + random(9000)}`;
 }
 
-export default function staffPage({ staff, roles, permissions, activity, tab }) {
+export default function staffPage({ staff, roles, permissions, activity, tab, canEditRoles }) {
     return {
         tab,
         staff,
         roles,
         permissions,
         activity,
+        canEditRoles,
         types: ACTIVITY_TYPES,
+        saving: false,
         loading: true,
 
         // Accounts
@@ -65,6 +68,7 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
         formOpen: false,
         form: null,
         touched: false,
+        serverErrors: {},
         showPassword: false,
         resetTarget: null,
         tempPassword: '',
@@ -123,6 +127,7 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
         },
 
         lastSeen(iso) {
+            if (!iso) return 'Never signed in';
             const minutes = Math.round((Date.now() - new Date(iso)) / 60000);
             if (minutes < 5) return 'Active now';
             if (minutes < 60) return `${minutes} min ago`;
@@ -132,11 +137,25 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
         },
 
         isOnline(iso) {
-            return Date.now() - new Date(iso) < 30 * 60000;
+            return !!iso && Date.now() - new Date(iso) < 30 * 60000;
         },
 
         toast(message, type = 'success') {
             this.$store.toasts.push(message, { type });
+        },
+
+        // Save a change, then show the lists the server sends back.
+        async submit(method, url, body) {
+            if (this.saving) return { errors: {} };
+            this.saving = true;
+            const result = await send(method, url, body);
+            this.saving = false;
+            if (result.data) {
+                Object.assign(this, result.data);
+            } else {
+                this.toast(result.message, 'error');
+            }
+            return result;
         },
 
         // ---- Accounts -------------------------------------------------------
@@ -147,7 +166,7 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
                 total: this.staff.length,
                 active: active.length,
                 inactive: this.staff.length - active.length,
-                today: active.filter((s) => daysAgo(s.last_active_at) === 0).length,
+                today: active.filter((s) => s.last_active_at && daysAgo(s.last_active_at) === 0).length,
                 online: active.filter((s) => this.isOnline(s.last_active_at)).length,
             };
         },
@@ -165,7 +184,8 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
         },
 
         openCreate() {
-            this.form = { id: null, name: '', username: '', phone: '', role: 'cashier', password: '', is_active: true };
+            this.form = { id: null, name: '', username: '', phone: '', role: 'cashier', password: '', is_self: false };
+            this.serverErrors = {};
             this.touched = false;
             this.showPassword = false;
             this.formOpen = true;
@@ -173,6 +193,7 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
 
         openEdit(s) {
             this.form = { ...s, password: '' };
+            this.serverErrors = {};
             this.touched = false;
             this.formOpen = true;
         },
@@ -199,29 +220,25 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
         },
 
         error(field) {
-            return this.touched ? this.formErrors[field] : null;
+            return this.touched ? (this.formErrors[field] ?? this.serverErrors[field]) : null;
         },
 
-        save() {
+        async save() {
             this.touched = true;
+            this.serverErrors = {};
             if (Object.keys(this.formErrors).length) return;
-            const f = this.form;
-            const record = { name: f.name.trim(), username: f.username.trim().toLowerCase(), phone: f.phone.trim(), role: f.role };
+            const { id, name, username, phone, role, password } = this.form;
+            const body = { name, username, phone, role };
 
-            if (f.id) {
-                const existing = this.member(f.id);
-                const roleChanged = existing.role !== record.role;
-                Object.assign(existing, record);
-                this.log('staff', roleChanged ? 'Changed a staff role' : 'Updated a staff account', roleChanged ? `${record.name} is now ${this.role(record.role).name}` : record.name);
-                this.toast(`${record.name}’s account updated.`);
-            } else {
-                const id = Math.max(...this.staff.map((s) => s.id)) + 1;
-                const now = new Date().toISOString();
-                this.staff.push({ id, ...record, is_active: true, last_active_at: now, created_at: now, is_new: true });
-                this.log('staff', 'Added a staff account', `${record.name} (${this.role(record.role).name})`);
-                this.toast(`${record.name} can now sign in as “${record.username}”.`);
+            const { data, errors } = id
+                ? await this.submit('PATCH', `/staff/${id}`, body)
+                : await this.submit('POST', '/staff', { ...body, password });
+            if (!data) {
+                this.serverErrors = errors;
+                return;
             }
             this.formOpen = false;
+            this.toast(id ? `${name.trim()}’s account updated.` : `${name.trim()} can now sign in as “${username.trim().toLowerCase()}”.`);
         },
 
         openReset(s) {
@@ -242,18 +259,20 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
             }
         },
 
-        confirmReset() {
-            this.log('security', 'Reset a password', this.resetTarget.name);
-            this.toast(`${this.resetTarget.name} must change this password at next sign-in.`);
+        async confirmReset() {
+            const { id, name } = this.resetTarget;
+            const { data } = await this.submit('PUT', `/staff/${id}/password`, { password: this.tempPassword });
+            if (!data) return;
             this.resetTarget = null;
+            this.toast(`${name} must change this password at next sign-in.`);
         },
 
-        confirmStatus() {
-            const s = this.statusTarget;
-            s.is_active = !s.is_active;
-            this.log('staff', s.is_active ? 'Reactivated a staff account' : 'Deactivated a staff account', s.name);
-            this.toast(s.is_active ? `${s.name} can sign in again.` : `${s.name} can no longer sign in.`);
+        async confirmStatus() {
+            const { id, name, is_active } = this.statusTarget;
+            const { data } = await this.submit('PUT', `/staff/${id}/status`, { is_active: !is_active });
+            if (!data) return;
             this.statusTarget = null;
+            this.toast(is_active ? `${name} can no longer sign in.` : `${name} can sign in again.`);
         },
 
         // ---- Roles ----------------------------------------------------------
@@ -267,7 +286,7 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
         },
 
         toggle(roleKey, permission) {
-            if (this.role(roleKey).locked) return;
+            if (!this.canEditRoles || this.role(roleKey).locked) return;
             const list = this.draft[roleKey];
             const i = list.indexOf(permission);
             i === -1 ? list.push(permission) : list.splice(i, 1);
@@ -290,11 +309,13 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
             return Object.values(this.permissions).reduce((n, g) => n + Object.keys(g).length, 0);
         },
 
-        saveRoles() {
-            const changed = this.roles.filter((r) => this.changedCount(r.key)).map((r) => r.name);
-            for (const r of this.roles) r.permissions = [...this.draft[r.key]];
-            this.log('staff', 'Changed role permissions', changed.join(', '));
-            this.toast(`Permissions saved for ${changed.join(' and ')}. Staff see the change on their next page load.`);
+        async saveRoles() {
+            const changed = this.roles.filter((r) => this.changedCount(r.key));
+            const roles = Object.fromEntries(changed.map((r) => [r.key, this.draft[r.key]]));
+            const { data } = await this.submit('PUT', '/staff/roles', { roles });
+            if (!data) return;
+            this.draft = this.copyRoles();
+            this.toast(`Permissions saved for ${changed.map((r) => r.name).join(' and ')}. Staff see the change on their next page load.`);
         },
 
         discardRoles() {
@@ -302,10 +323,6 @@ export default function staffPage({ staff, roles, permissions, activity, tab }) 
         },
 
         // ---- Activity -------------------------------------------------------
-
-        log(type, action, details) {
-            this.activity.unshift({ id: Math.max(0, ...this.activity.map((a) => a.id)) + 1, type, user_id: 1, action, details, created_at: new Date().toISOString() });
-        },
 
         get filteredActivity() {
             return this.activity.filter((a) => (!this.filterUser || a.user_id === Number(this.filterUser)) && (!this.filterType || a.type === this.filterType));

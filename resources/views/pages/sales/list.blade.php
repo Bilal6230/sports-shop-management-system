@@ -91,7 +91,9 @@
                         <td class="py-3 pr-4 pl-3 text-right" x-on:click.stop>
                             <div class="flex justify-end gap-1 opacity-70 transition group-hover:opacity-100">
                                 <x-ui.button variant="ghost" size="sm" icon="printer" x-on:click="reprint(s)" aria-label="Reprint">Reprint</x-ui.button>
-                                <x-ui.button variant="secondary" size="sm" icon="rotate-ccw" x-bind:disabled="! returnable(s)" x-on:click="openReturn(s)">Return</x-ui.button>
+                                @can('sales.return')
+                                    <x-ui.button variant="secondary" size="sm" icon="rotate-ccw" x-bind:disabled="! returnable(s)" x-on:click="openReturn(s)">Return</x-ui.button>
+                                @endcan
                             </div>
                         </td>
                     </tr>

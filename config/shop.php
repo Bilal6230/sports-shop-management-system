@@ -1,8 +1,8 @@
 <?php
 
 /*
- | Shop details and navigation for the frontend prototype.
- | In Stage B the shop details move to the settings table.
+ | Shop details and sidebar navigation.
+ | The shop details move to the settings table when Settings goes live.
  */
 return [
     'name' => env('SHOP_NAME', 'Sports Shop'),
@@ -12,27 +12,28 @@ return [
     'currency' => 'Rs.',
     'invoice_footer' => 'Thank you for shopping with us! Exchange within 7 days with this receipt.',
 
+    // `permission` decides who sees the link; routes/web.php protects the page itself.
     'navigation' => [
         'Main' => [
-            ['label' => 'POS / New Sale', 'route' => 'pos', 'icon' => 'scan-barcode', 'shortcut' => 'F1'],
-            ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'layout-dashboard'],
+            ['label' => 'POS / New Sale', 'route' => 'pos', 'permission' => 'pos.sell', 'icon' => 'scan-barcode', 'shortcut' => 'F1'],
+            ['label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'reports.view', 'icon' => 'layout-dashboard'],
         ],
         'Stock Management' => [
-            ['label' => 'Products', 'route' => 'products', 'icon' => 'package'],
-            ['label' => 'Inventory', 'route' => 'inventory', 'icon' => 'boxes'],
+            ['label' => 'Products', 'route' => 'products', 'permission' => 'products.manage', 'icon' => 'package'],
+            ['label' => 'Inventory', 'route' => 'inventory', 'permission' => 'inventory.adjust', 'icon' => 'boxes'],
         ],
         'Shop Operations' => [
-            ['label' => 'Purchases', 'route' => 'purchases', 'icon' => 'truck'],
-            ['label' => 'Sales History', 'route' => 'sales', 'icon' => 'receipt-text'],
+            ['label' => 'Purchases', 'route' => 'purchases', 'permission' => 'purchases.manage', 'icon' => 'truck'],
+            ['label' => 'Sales History', 'route' => 'sales', 'permission' => null, 'icon' => 'receipt-text'],
         ],
         'Finance' => [
-            ['label' => 'Expenses', 'route' => 'expenses', 'icon' => 'wallet'],
-            ['label' => 'Cash Management', 'route' => 'cash', 'icon' => 'banknote'],
-            ['label' => 'Reports', 'route' => 'reports', 'icon' => 'chart-column'],
+            ['label' => 'Expenses', 'route' => 'expenses', 'permission' => 'expenses.manage', 'icon' => 'wallet'],
+            ['label' => 'Cash Management', 'route' => 'cash', 'permission' => 'cash.view', 'icon' => 'banknote'],
+            ['label' => 'Reports', 'route' => 'reports', 'permission' => 'reports.view', 'icon' => 'chart-column'],
         ],
         'Administration' => [
-            ['label' => 'Staff Management', 'route' => 'staff', 'icon' => 'users'],
-            ['label' => 'Settings', 'route' => 'settings', 'icon' => 'settings'],
+            ['label' => 'Staff Management', 'route' => 'staff', 'permission' => 'staff.manage', 'icon' => 'users'],
+            ['label' => 'Settings', 'route' => 'settings', 'permission' => 'settings.manage', 'icon' => 'settings'],
         ],
     ],
 ];
