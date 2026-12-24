@@ -163,16 +163,13 @@
                             <span x-show="! p.is_active"><x-ui.badge dot>Inactive</x-ui.badge></span>
                         </td>
                         <td class="py-3 pr-4 text-right">
-                            <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape="open = false">
-                                <button type="button" x-on:click="open = ! open" class="grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200" x-bind:aria-label="'Actions for ' + p.name"><x-icon name="ellipsis" /></button>
-                                <div x-show="open" x-cloak x-transition.origin.top.right class="absolute right-0 z-20 mt-1 w-44 rounded-xl bg-white p-1.5 text-left shadow-(--shadow-pop) ring-1 ring-zinc-900/5 dark:bg-zinc-900 dark:ring-white/10">
-                                    <button type="button" x-on:click="open = false; openEdit(p)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="square-pen" class="text-zinc-400" /> Edit</button>
-                                    <button type="button" x-on:click="open = false; navigator.clipboard?.writeText(p.barcode); toast('Barcode copied.')" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="copy" class="text-zinc-400" /> Copy barcode</button>
-                                    <div class="my-1 h-px bg-zinc-100 dark:bg-zinc-800"></div>
-                                    <button type="button" x-show="p.is_active" x-on:click="open = false; askStatus([p.id], false)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><x-icon name="power-off" /> Deactivate</button>
-                                    <button type="button" x-show="! p.is_active" x-on:click="open = false; askStatus([p.id], true)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="power" class="text-zinc-400" /> Activate</button>
-                                </div>
-                            </div>
+                            <x-ui.row-menu label="'Actions for ' + p.name" width="w-44">
+                                <button type="button" x-on:click="open = false; openEdit(p)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="square-pen" class="text-zinc-400" /> Edit</button>
+                                <button type="button" x-on:click="open = false; navigator.clipboard?.writeText(p.barcode); toast('Barcode copied.')" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="copy" class="text-zinc-400" /> Copy barcode</button>
+                                <div class="my-1 h-px bg-zinc-100 dark:bg-zinc-800"></div>
+                                <button type="button" x-show="p.is_active" x-on:click="open = false; askStatus([p.id], false)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><x-icon name="power-off" /> Deactivate</button>
+                                <button type="button" x-show="! p.is_active" x-on:click="open = false; askStatus([p.id], true)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="power" class="text-zinc-400" /> Activate</button>
+                            </x-ui.row-menu>
                         </td>
                     </tr>
                 </template>
