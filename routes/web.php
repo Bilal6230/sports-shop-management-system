@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\CashController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
@@ -15,30 +16,54 @@ use App\Http\Controllers\StaffController;
 use Illuminate\Support\Facades\Route;
 
 /*
- | Stage A (frontend prototype): every screen runs on dummy data from app/Demo.
- | Login is for show only; any input signs in. Real auth arrives in Stage B (B1).
+ | Login, staff and My account are live. The other screens still run on dummy
+ | data from app/Demo, but are already limited to the roles that may open them.
  */
 
 Route::redirect('/', '/login');
 
-Route::get('/login', [LoginController::class, 'show'])->name('login');
-Route::post('/login', [LoginController::class, 'store'])->name('login.store');
-Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'show'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+});
 
-Route::get('/pos', PosController::class)->name('pos');
-Route::get('/dashboard', DashboardController::class)->name('dashboard');
-Route::get('/products', ProductController::class)->name('products');
-Route::get('/inventory', InventoryController::class)->name('inventory');
-Route::get('/purchases', PurchaseController::class)->name('purchases');
-Route::get('/sales', SalesController::class)->name('sales');
-Route::get('/expenses', ExpenseController::class)->name('expenses');
-Route::get('/cash', CashController::class)->name('cash');
-Route::get('/reports', ReportController::class)->name('reports');
-Route::get('/staff', StaffController::class)->name('staff');
-Route::get('/settings', SettingsController::class)->name('settings');
+// auth.session signs a device out once the account's password has changed elsewhere.
+Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::get('/new-password', [AccountController::class, 'newPassword'])->name('password.new');
+    Route::post('/new-password', [AccountController::class, 'storeNewPassword'])->name('password.store');
 
-// Internal design review page: every UI component in one place.
-Route::view('/design-system', 'pages.design-system')->name('design-system');
+    Route::middleware('password.changed')->group(function () {
+        Route::get('/pos', PosController::class)->middleware('can:pos.sell')->name('pos');
+        Route::get('/dashboard', DashboardController::class)->middleware('can:reports.view')->name('dashboard');
+        Route::get('/products', ProductController::class)->middleware('can:products.manage')->name('products');
+        Route::get('/inventory', InventoryController::class)->middleware('can:inventory.adjust')->name('inventory');
+        Route::get('/purchases', PurchaseController::class)->middleware('can:purchases.manage')->name('purchases');
+        // Everyone can open Sales History; without sales.view it only has their own sales.
+        Route::get('/sales', SalesController::class)->name('sales');
+        Route::get('/expenses', ExpenseController::class)->middleware('can:expenses.manage')->name('expenses');
+        Route::get('/cash', CashController::class)->middleware('can:cash.view')->name('cash');
+        Route::get('/reports', ReportController::class)->middleware('can:reports.view')->name('reports');
 
-// Preview the error pages during design review.
-Route::get('/preview/{code}', fn (int $code) => abort($code))->whereIn('code', ['403', '404', '500'])->name('preview.error');
+        Route::middleware('can:staff.manage')->controller(StaffController::class)->group(function () {
+            Route::get('/staff', 'index')->name('staff');
+            Route::post('/staff', 'store')->name('staff.store');
+            Route::put('/staff/roles', 'updateRoles')->name('staff.roles');
+            Route::patch('/staff/{user}', 'update')->name('staff.update');
+            Route::put('/staff/{user}/password', 'resetPassword')->name('staff.password');
+            Route::put('/staff/{user}/status', 'updateStatus')->name('staff.status');
+        });
+
+        // Everyone can open My account here; the shop's settings need settings.manage.
+        Route::get('/settings', SettingsController::class)->name('settings');
+        Route::patch('/account', [AccountController::class, 'update'])->name('account.update');
+        Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.password');
+        Route::delete('/account/sessions', [AccountController::class, 'signOutOthers'])->name('account.sessions');
+    });
+});
+
+// Design review pages: every UI component, and the error pages.
+if (! app()->isProduction()) {
+    Route::view('/design-system', 'pages.design-system')->middleware('auth')->name('design-system');
+    Route::get('/preview/{code}', fn (int $code) => abort($code))->whereIn('code', ['403', '404', '500'])->name('preview.error');
+}

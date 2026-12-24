@@ -7,7 +7,7 @@
         <x-ui.page-header title="Sales History" description="Find any sale by invoice or date, reprint it, and handle returns and exchanges against the original bill.">
             <x-slot:actions>
                 <x-ui.button variant="secondary" icon="file-down" x-on:click="exportCsv()">Export</x-ui.button>
-                <x-ui.button :href="route('pos')" icon="scan-barcode">New sale</x-ui.button>
+                @can('pos.sell')<x-ui.button :href="route('pos')" icon="scan-barcode">New sale</x-ui.button>@endcan
             </x-slot:actions>
         </x-ui.page-header>
 

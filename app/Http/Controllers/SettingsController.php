@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Demo\DemoCash;
+use App\Support\Device;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SettingsController extends Controller
@@ -18,7 +21,58 @@ class SettingsController extends Controller
 
     public function __invoke(Request $request): View
     {
-        $settings = [
+        $user = $request->user();
+        $account = ['account' => ['name' => $user->name, 'username' => $user->username]];
+
+        // Everyone has My account; the shop's settings need permission.
+        $settings = $user->hasPermission('settings.manage') ? [...$this->shopSettings(), ...$account] : $account;
+        $sections = array_intersect_key(self::SECTIONS, $settings);
+
+        return view('pages.settings.index', [
+            'settings' => $settings,
+            'sections' => $sections,
+            'section' => array_key_exists($request->query('section', ''), $sections) ? $request->query('section') : array_key_first($sections),
+            'devices' => $this->devices($request),
+        ]);
+    }
+
+    /**
+     * Where this person is signed in, this device first. Only the database
+     * session driver can list the others.
+     *
+     * @return list<array{name: string, current: bool, last_active_at: string}>
+     */
+    private function devices(Request $request): array
+    {
+        $current = ['name' => Device::describe($request->userAgent()), 'current' => true, 'last_active_at' => now()->toIso8601String()];
+
+        if (config('session.driver') !== 'database') {
+            return [$current];
+        }
+
+        $others = DB::table(config('session.table'))
+            ->where('user_id', $request->user()->id)
+            ->where('id', '!=', $request->session()->getId())
+            ->where('last_activity', '>=', now()->subMinutes((int) config('session.lifetime'))->timestamp)
+            ->orderByDesc('last_activity')
+            ->get(['user_agent', 'last_activity'])
+            ->map(fn ($session) => [
+                'name' => Device::describe($session->user_agent),
+                'current' => false,
+                'last_active_at' => Carbon::createFromTimestamp($session->last_activity)->toIso8601String(),
+            ]);
+
+        return [$current, ...$others];
+    }
+
+    /**
+     * Demo values until the settings table exists.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function shopSettings(): array
+    {
+        return [
             'shop' => [
                 'name' => config('shop.name'),
                 'tagline' => 'Cricket, football & fitness gear',
@@ -58,13 +112,6 @@ class SettingsController extends Controller
                 },
                 'locked' => $key === 'Cash',
             ])->all(),
-            'account' => ['name' => 'Shop Owner', 'username' => 'owner'],
         ];
-
-        return view('pages.settings.index', [
-            'settings' => $settings,
-            'sections' => self::SECTIONS,
-            'section' => array_key_exists($request->query('section', ''), self::SECTIONS) ? $request->query('section') : 'shop',
-        ]);
     }
 }

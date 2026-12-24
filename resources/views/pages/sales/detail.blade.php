@@ -63,10 +63,12 @@
                         </div>
                     </div>
 
-                    <footer class="grid grid-cols-3 gap-2 border-t border-zinc-100 p-4 dark:border-zinc-800">
+                    <footer class="grid gap-2 {{ auth()->user()->can('sales.return') ? 'grid-cols-3' : '' }} border-t border-zinc-100 p-4 dark:border-zinc-800">
                         <x-ui.button variant="secondary" icon="printer" x-on:click="reprint(viewing)">Reprint</x-ui.button>
+                        @can('sales.return')
                         <x-ui.button variant="secondary" icon="arrow-left-right" x-bind:disabled="! returnable(viewing)" x-on:click="openExchange(viewing)">Exchange</x-ui.button>
                         <x-ui.button icon="rotate-ccw" x-bind:disabled="! returnable(viewing)" x-on:click="openReturn(viewing)">Return</x-ui.button>
+                        @endcan
                     </footer>
                 </div>
             </template>

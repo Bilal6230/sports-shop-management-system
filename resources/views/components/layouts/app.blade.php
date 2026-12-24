@@ -13,7 +13,7 @@
     class="h-full"
     x-data
     x-init="@if (session('toast')) $nextTick(() => $store.toasts.push(@js(session('toast')))) @endif"
-    x-on:keydown.window.f1.prevent="window.location.href = @js(route('pos'))"
+    @can('pos.sell') x-on:keydown.window.f1.prevent="window.location.href = @js(route('pos'))" @endcan
 >
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:shadow-lg">Skip to content</a>
 

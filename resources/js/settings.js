@@ -2,27 +2,31 @@
  * Settings: shop profile, invoice & receipt, sales rules, payment accounts
  * and the signed-in user's own account.
  *
- * Stage A: changes stay in the browser. In Stage B "Save" posts the changed
- * section to the server, which stores it in the settings table.
+ * My account is live. The shop sections are still a preview: their changes stay
+ * in the browser until the settings table exists. Staff who can't change shop
+ * settings only get their own account, so the other sections may be missing.
  */
-import { rs } from './helpers';
+import { rs, send, when } from './helpers';
 import { strength, STRENGTH_LABELS } from './staff';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
+
+const emptyPassword = () => ({ current: '', next: '', confirm: '', show: false, touched: false, errors: {} });
 
 const SAMPLE_LINES = [
     { name: 'Kashmir Willow Cricket Bat', qty: 1, price: 4500 },
     { name: 'Tape Tennis Ball (6 pack)', qty: 2, price: 650 },
 ];
 
-export default function settingsPage({ settings, section }) {
+export default function settingsPage({ settings, section, devices }) {
     return {
         section,
         saved: clone(settings),
         s: clone(settings),
+        devices,
         lines: SAMPLE_LINES,
-        password: { current: '', next: '', confirm: '', show: false, touched: false },
-        signOutOpen: false,
+        password: emptyPassword(),
+        signOut: { open: false, password: '', error: '' },
         saving: false,
 
         init() {
@@ -37,6 +41,7 @@ export default function settingsPage({ settings, section }) {
         },
 
         rs,
+        when,
         strength,
         strengthLabel: (p) => STRENGTH_LABELS[strength(p)],
 
@@ -50,6 +55,9 @@ export default function settingsPage({ settings, section }) {
 
         get errors() {
             const e = {};
+            if (!this.s.account.name.trim()) e.account_name = 'Enter your name.';
+            if (!this.s.shop) return e;
+
             const shop = this.s.shop;
             if (!shop.name.trim()) e.name = 'The shop name is printed on every receipt.';
             if (!shop.phone.trim()) e.phone = 'Add a phone number customers can call.';
@@ -60,7 +68,6 @@ export default function settingsPage({ settings, section }) {
             const d = Number(this.s.sales.max_discount);
             if (!(d >= 0 && d <= 100)) e.max_discount = 'Enter a percentage from 0 to 100.';
             if (!(Number(this.s.sales.return_days) >= 0)) e.return_days = 'Enter 0 or more days.';
-            if (!this.s.account.name.trim()) e.account_name = 'Enter your name.';
             return e;
         },
 
@@ -68,17 +75,23 @@ export default function settingsPage({ settings, section }) {
             return Object.keys(this.errors).length;
         },
 
-        save() {
+        async save() {
             if (this.errorCount) {
                 this.toast('Fix the highlighted fields first.', 'error');
                 return;
             }
-            this.saving = true;
-            setTimeout(() => {
-                this.saved = clone(this.s);
+            const previewed = Object.keys(this.s).some((key) => key !== 'account' && this.sectionDirty(key));
+
+            if (this.sectionDirty('account')) {
+                this.saving = true;
+                const { data, message } = await send('PATCH', '/account', { name: this.s.account.name });
                 this.saving = false;
-                this.toast('Settings saved.');
-            }, 500);
+                if (!data) return this.toast(message, 'error');
+                this.s.account.name = data.name;
+                this.toast('Your name was saved.');
+            }
+            this.saved = clone(this.s);
+            if (previewed) this.toast('Preview only: shop settings aren’t stored yet.', 'warning');
         },
 
         discard() {
@@ -148,19 +161,43 @@ export default function settingsPage({ settings, section }) {
         },
 
         passwordError(field) {
-            return this.password.touched ? this.passwordErrors[field] : null;
+            return this.password.touched ? (this.passwordErrors[field] ?? this.password.errors[field]) : null;
         },
 
-        changePassword() {
-            this.password.touched = true;
-            if (Object.keys(this.passwordErrors).length) return;
-            this.password = { current: '', next: '', confirm: '', show: false, touched: false };
-            this.toast('Password changed. Use it next time you sign in.');
+        async changePassword() {
+            const p = this.password;
+            p.touched = true;
+            p.errors = {};
+            if (this.saving || Object.keys(this.passwordErrors).length) return;
+            this.saving = true;
+            const { data, errors, message } = await send('PUT', '/account/password', { current: p.current, next: p.next });
+            this.saving = false;
+            if (!data) {
+                p.errors = errors;
+                if (!Object.keys(errors).length) this.toast(message, 'error');
+                return;
+            }
+            this.password = emptyPassword();
+            this.devices = this.devices.filter((d) => d.current);
+            this.toast(data.message);
         },
 
-        signOutOthers() {
-            this.signOutOpen = false;
-            this.toast('Signed out of all other devices.');
+        openSignOut() {
+            this.signOut = { open: true, password: '', error: '' };
+        },
+
+        async signOutOthers() {
+            if (this.saving) return;
+            this.saving = true;
+            const { data, message } = await send('DELETE', '/account/sessions', { password: this.signOut.password });
+            this.saving = false;
+            if (!data) {
+                this.signOut.error = message;
+                return;
+            }
+            this.signOut.open = false;
+            this.devices = this.devices.filter((d) => d.current);
+            this.toast(data.message);
         },
     };
 }

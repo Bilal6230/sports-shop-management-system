@@ -33,6 +33,7 @@
                         <x-ui.kbd class="absolute top-1/2 right-4 -translate-y-1/2">F2</x-ui.kbd>
                     </form>
 
+                    @if ($seller['canSellWholesale'])
                     {{-- Retail / wholesale --}}
                     <div class="flex h-12 shrink-0 items-center rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900" role="radiogroup" aria-label="Price list">
                         @foreach (['retail' => 'Retail', 'wholesale' => 'Wholesale'] as $mode => $label)
@@ -47,6 +48,7 @@
                         @endforeach
                         <x-ui.kbd class="mx-2 hidden sm:inline-flex">F9</x-ui.kbd>
                     </div>
+                    @endif
                 </div>
 
                 {{-- Category chips --}}
@@ -111,7 +113,7 @@
                 <span class="flex items-center gap-1.5"><x-ui.kbd>F2</x-ui.kbd> Search</span>
                 <span class="flex items-center gap-1.5"><x-ui.kbd>F4</x-ui.kbd> Discount</span>
                 <span class="flex items-center gap-1.5"><x-ui.kbd>F8</x-ui.kbd> Pay</span>
-                <span class="flex items-center gap-1.5"><x-ui.kbd>F9</x-ui.kbd> Price list</span>
+                @if ($seller['canSellWholesale'])<span class="flex items-center gap-1.5"><x-ui.kbd>F9</x-ui.kbd> Price list</span>@endif
                 @if ($seller['canSeeMargin'])<span class="flex items-center gap-1.5"><x-ui.kbd>F6</x-ui.kbd> Margin</span>@endif
                 <span class="flex items-center gap-1.5"><x-ui.kbd>Shift</x-ui.kbd><x-ui.kbd>Del</x-ui.kbd> Clear</span>
                 <span class="ml-auto hidden items-center gap-1.5 2xl:flex"><x-icon name="scan-barcode" class="size-4" /> Scanner ready: scan any barcode to add it</span>

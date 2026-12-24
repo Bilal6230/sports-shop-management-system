@@ -1,5 +1,5 @@
 <x-layouts.app title="Staff Management">
-    <div class="mx-auto max-w-[1440px] space-y-6" x-data="staffPage(@js(compact('staff', 'roles', 'permissions', 'activity', 'tab')))">
+    <div class="mx-auto max-w-[1440px] space-y-6" x-data="staffPage(@js(compact('staff', 'roles', 'permissions', 'activity', 'tab', 'canEditRoles')))">
         <x-ui.page-header title="Staff Management" description="Who can sign in, what each role is allowed to do, and a record of what staff did.">
             <x-slot:actions>
                 <x-ui.button variant="secondary" icon="file-down" x-show="tab === 'activity'" x-cloak x-on:click="exportActivity()">Export</x-ui.button>

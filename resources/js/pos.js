@@ -168,15 +168,15 @@ export default function pos({ products, nextInvoice, seller }) {
             this.showMargin = !this.showMargin;
         },
 
+        // Only sent to staff who may see margins; anything using it checks that first.
         cost(line) {
-            return line.product.purchase_price;
+            return line.product.purchase_price ?? 0;
         },
 
-        // Lowest price per item this user may agree for a line.
+        // Lowest price per item this user may agree for a line. The server works
+        // it out, because staff without the margin permission never get the cost.
         floorPrice(line) {
-            const cost = this.cost(line);
-            if (this.seller.canGoToCost) return cost;
-            return Math.max(cost, Math.ceil(this.price(line.product) * (1 - this.maxDiscountPercent / 100)));
+            return line.product.floor[this.priceMode];
         },
 
         // Profit per item at a price, and as a share of that price.
@@ -232,7 +232,8 @@ export default function pos({ products, nextInvoice, seller }) {
             if (price > list) return `That's above the ${this.priceMode} price of ${this.rs(list)}.`;
             if (price < this.cost(line) && this.seller.canSeeMargin) return `That's below the cost of ${this.rs(this.cost(line))}. You'd lose ${this.rs(this.cost(line) - price)} on each.`;
             if (price < this.floorPrice(line)) {
-                return this.seller.canGoToCost || this.floorPrice(line) === this.cost(line)
+                const limit = Math.ceil((list * (100 - this.maxDiscountPercent)) / 100);
+                return this.seller.canGoToCost || this.floorPrice(line) > limit
                     ? `The lowest price for this item is ${this.rs(this.floorPrice(line))}.`
                     : `You can go down to ${this.rs(this.floorPrice(line))} (${this.maxDiscountPercent}% off). Ask a manager to go lower.`;
             }
@@ -305,6 +306,7 @@ export default function pos({ products, nextInvoice, seller }) {
             if (this.seller.canSeeMargin && this.subtotal - this.discountPreview < this.costTotal) {
                 return `That takes the bill below cost. The most you can take off is ${this.rs(this.billRoom)}.`;
             }
+            if (this.seller.canGoToCost) return `The most you can take off is ${this.rs(this.billRoom)}.`;
             return `You can take off up to ${this.rs(this.billRoom)} (${this.maxDiscountPercent}% of the bill). Ask a manager for more.`;
         },
 
@@ -410,7 +412,7 @@ export default function pos({ products, nextInvoice, seller }) {
             } else if (event.key === 'F6' && !this.anyModal) {
                 event.preventDefault();
                 this.toggleMargin();
-            } else if (event.key === 'F9' && !this.anyModal) {
+            } else if (event.key === 'F9' && !this.anyModal && this.seller.canSellWholesale) {
                 event.preventDefault();
                 this.priceMode = this.priceMode === 'retail' ? 'wholesale' : 'retail';
             } else if (event.key === 'Delete' && event.shiftKey && this.cart.length && !this.anyModal) {

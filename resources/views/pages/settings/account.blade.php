@@ -1,9 +1,9 @@
 <div class="space-y-6">
-    <x-settings.card title="My account" description="Signed in as the shop owner.">
+    <x-settings.card title="My account" :description="'Signed in as '.auth()->user()->role->name.'.'">
         <x-settings.row label="Your name" for="set-acc-name" error="account_name">
             <input id="set-acc-name" x-model="s.account.name" class="field sm:max-w-sm" x-bind:class="errors.account_name && 'border-red-400'">
         </x-settings.row>
-        <x-settings.row label="Username" hint="Used to sign in. Contact support to change it.">
+        <x-settings.row label="Username" hint="Used to sign in. The owner can change it in Staff Management.">
             <p class="flex h-10 items-center gap-2 font-mono text-sm text-zinc-700 dark:text-zinc-300"><x-icon name="lock" class="size-3.5 text-zinc-400" /> <span x-text="'@' + s.account.username"></span></p>
         </x-settings.row>
     </x-settings.card>
@@ -30,33 +30,36 @@
             </div>
             <div class="flex items-center justify-between gap-3 border-t border-zinc-100 px-6 py-4 dark:border-zinc-800">
                 <label class="flex cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400"><input type="checkbox" x-model="password.show" class="size-4 accent-brand-600"> Show passwords</label>
-                <x-ui.button type="submit" icon="key-round">Change password</x-ui.button>
+                <x-ui.button type="submit" icon="key-round" x-bind:disabled="saving">Change password</x-ui.button>
             </div>
         </form>
     </x-settings.card>
 
     <x-settings.card title="Signed-in devices">
-        @foreach ([['Counter PC', 'Chrome on Windows · Lahore', 'Now', true], ['Owner phone', 'Safari on iPhone · Lahore', '2 hours ago', false]] as [$device, $where, $seen, $current])
+        <template x-for="(d, i) in devices" :key="i">
             <div class="flex items-center gap-4 px-6 py-4">
                 <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-zinc-100 text-zinc-500 dark:bg-zinc-800"><x-icon name="monitor-smartphone" class="size-5" /></span>
                 <div class="min-w-0 flex-1">
-                    <p class="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-white">{{ $device }} @if ($current)<x-ui.badge tone="brand">This device</x-ui.badge>@endif</p>
-                    <p class="text-xs text-zinc-500">{{ $where }} · {{ $seen }}</p>
+                    <p class="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-white"><span x-text="d.name"></span> <span x-show="d.current"><x-ui.badge tone="brand">This device</x-ui.badge></span></p>
+                    <p class="text-xs text-zinc-500" x-text="d.current ? 'Active now' : 'Last used ' + when(d.last_active_at)"></p>
                 </div>
             </div>
-        @endforeach
+        </template>
         <div class="flex justify-end px-6 py-4">
-            <x-ui.button variant="secondary" icon="log-out" x-on:click="signOutOpen = true">Sign out other devices</x-ui.button>
+            <x-ui.button variant="secondary" icon="log-out" x-on:click="openSignOut()">Sign out other devices</x-ui.button>
         </div>
     </x-settings.card>
 </div>
 
-<x-ui.modal show="signOutOpen" title="Sign out other devices" width="max-w-sm">
-    <div class="p-6">
-        <p class="text-sm text-zinc-600 dark:text-zinc-400">Everywhere except this device will be signed out. You'll stay signed in here.</p>
+<x-ui.modal show="signOut.open" title="Sign out other devices" width="max-w-sm">
+    <form class="p-6" x-on:submit.prevent="signOutOthers()" novalidate>
+        <p class="text-sm text-zinc-600 dark:text-zinc-400">Everywhere except this device will be signed out. Enter your password to confirm.</p>
+        <label for="so-password" class="mt-4 block text-sm font-medium text-zinc-700 dark:text-zinc-300">Password</label>
+        <input id="so-password" type="password" x-model="signOut.password" autocomplete="current-password" class="field mt-1.5" x-bind:class="signOut.error && 'border-red-400'">
+        <p x-show="signOut.error" x-text="signOut.error" class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400"></p>
         <div class="mt-6 flex justify-end gap-2">
-            <x-ui.button variant="secondary" x-on:click="signOutOpen = false">Cancel</x-ui.button>
-            <x-ui.button icon="log-out" x-on:click="signOutOthers()">Sign out others</x-ui.button>
+            <x-ui.button variant="secondary" x-on:click="signOut.open = false">Cancel</x-ui.button>
+            <x-ui.button type="submit" icon="log-out" x-bind:disabled="saving">Sign out others</x-ui.button>
         </div>
-    </div>
+    </form>
 </x-ui.modal>

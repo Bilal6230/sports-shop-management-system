@@ -1,6 +1,10 @@
 <x-layouts.app title="Settings">
-    <div class="mx-auto max-w-[1280px] space-y-6" x-data="settingsPage(@js(compact('settings', 'section')))">
-        <x-ui.page-header title="Settings" description="Shop details, receipts and how the POS works. Only the owner can change these." />
+    <div class="mx-auto max-w-[1280px] space-y-6" x-data="settingsPage(@js(compact('settings', 'section', 'devices')))">
+        @can('settings.manage')
+            <x-ui.page-header title="Settings" description="Shop details, receipts and how the POS works." />
+        @else
+            <x-ui.page-header title="My account" description="Your name, password and signed-in devices." />
+        @endcan
 
         <div class="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
             {{-- Section nav --}}
@@ -24,10 +28,12 @@
             </nav>
 
             <div class="min-w-0 space-y-6">
-                <div x-show="section === 'shop'">@include('pages.settings.shop')</div>
+                @can('settings.manage')
+                <div x-show="section === 'shop'" x-cloak>@include('pages.settings.shop')</div>
                 <div x-show="section === 'receipt'" x-cloak>@include('pages.settings.receipt')</div>
                 <div x-show="section === 'sales'" x-cloak>@include('pages.settings.sales')</div>
                 <div x-show="section === 'payments'" x-cloak>@include('pages.settings.payments')</div>
+                @endcan
                 <div x-show="section === 'account'" x-cloak>@include('pages.settings.account')</div>
             </div>
         </div>
