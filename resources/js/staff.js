@@ -13,6 +13,7 @@ export const ACTIVITY_TYPES = {
     discount: { label: 'Discounts', icon: 'badge-percent', tone: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' },
     return: { label: 'Returns', icon: 'rotate-ccw', tone: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300' },
     stock: { label: 'Stock changes', icon: 'boxes', tone: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300' },
+    product: { label: 'Products', icon: 'package', tone: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300' },
     purchase: { label: 'Purchases', icon: 'truck', tone: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300' },
     expense: { label: 'Expenses', icon: 'wallet', tone: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300' },
     login: { label: 'Sign-ins', icon: 'log-in', tone: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' },

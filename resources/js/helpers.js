@@ -1,5 +1,5 @@
 /**
- * Small formatting helpers shared by the Purchases and Sales History pages.
+ * Small helpers shared by several pages: formatting, saving and CSV export.
  */
 export const rs = (amount) => (amount < 0 ? '−' : '') + 'Rs. ' + Math.abs(Math.round(amount)).toLocaleString('en-PK');
 
@@ -35,7 +35,7 @@ export async function send(method, url, body = {}) {
                 Accept: 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
             },
-            body: JSON.stringify(body),
+            body: method === 'GET' ? undefined : JSON.stringify(body),
         });
     } catch {
         return { errors: {}, message: 'Can’t reach the server. Check the connection and try again.' };

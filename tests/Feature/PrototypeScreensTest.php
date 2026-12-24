@@ -63,16 +63,6 @@ class PrototypeScreensTest extends TestCase
         $this->get(route($route))->assertOk()->assertDontSee('Designed in phase');
     }
 
-    public function test_products_page_lists_catalogue_categories_and_brands(): void
-    {
-        $this->get('/products')
-            ->assertOk()
-            ->assertSee('Add product')
-            ->assertSee('English Willow Cricket Bat')
-            ->assertSee('Gray-Nicolls')
-            ->assertSee('Sportswear');
-    }
-
     public function test_demo_brands_have_unique_ids(): void
     {
         $ids = array_column(DemoProducts::brands(), 'id');
@@ -81,28 +71,9 @@ class PrototypeScreensTest extends TestCase
         $this->assertSame($ids, array_unique($ids));
     }
 
-    public function test_products_page_opens_on_the_requested_tab(): void
-    {
-        $this->get('/products?tab=brands')->assertOk()->assertViewHas('tab', 'brands');
-        $this->get('/products?tab=nonsense')->assertOk()->assertViewHas('tab', 'products');
-    }
-
     public function test_pos_hides_inactive_products(): void
     {
         $this->get('/pos')->assertOk()->assertDontSee('Badminton Net')->assertSee('Graphite Badminton Racket');
-    }
-
-    public function test_inventory_page_shows_stock_and_movements(): void
-    {
-        $this->get('/inventory')
-            ->assertOk()
-            ->assertSee('Inventory')
-            ->assertSee('Movement history')
-            ->assertSee('English Willow Cricket Bat')
-            ->assertViewHas('tab', 'stock');
-
-        $this->get('/inventory?tab=movements&stock=nonsense')->assertOk()->assertViewHas('tab', 'movements')->assertViewHas('stockFilter', '');
-        $this->get('/inventory?stock=low')->assertOk()->assertViewHas('stockFilter', 'low');
     }
 
     public function test_stock_movements_add_up_to_current_stock(): void

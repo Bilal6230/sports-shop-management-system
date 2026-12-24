@@ -16,7 +16,7 @@
                 <x-icon name="chevron-down" class="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-zinc-400" />
             </div>
             <div class="flex h-10 items-center rounded-(--radius-control) bg-zinc-100 p-1 text-sm dark:bg-zinc-800" role="radiogroup" aria-label="Date range">
-                @foreach (['today' => 'Today', '7d' => '7 days', '30d' => '30 days', 'all' => 'All time'] as $value => $label)
+                @foreach (['today' => 'Today', '7d' => '7 days', '30d' => '30 days', '90d' => '90 days'] as $value => $label)
                     <button type="button" role="radio" x-bind:aria-checked="mRange === '{{ $value }}'" x-on:click="mRange = '{{ $value }}'" x-bind:class="mRange === '{{ $value }}' ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'" class="h-full rounded-lg px-3 font-medium transition">{{ $label }}</button>
                 @endforeach
             </div>
@@ -39,7 +39,7 @@
         <template x-for="m in movementRows" :key="m.id">
             <li class="flex items-start gap-3 px-4 py-3">
                 <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm font-medium text-zinc-900 dark:text-white" x-text="product(m.product_id).name"></p>
+                    <p class="flex items-center text-sm font-medium text-zinc-900 dark:text-white"><span class="truncate" x-text="m.name"></span><span x-show="m.size" class="tabular ml-1.5 shrink-0 rounded-md bg-zinc-100 px-1.5 py-px text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" x-text="m.size"></span></p>
                     <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
                         <span class="inline-flex items-center rounded-full px-2 py-0.5 font-medium ring-1 ring-inset" x-bind:class="badge(m.type)" x-text="typeLabel(m.type)"></span>
                         <span class="tabular" x-text="m.reference"></span>
@@ -79,9 +79,9 @@
                     <tr class="transition hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30">
                         <td class="tabular py-3 pr-3 pl-4 text-zinc-500 dark:text-zinc-400" x-text="when(m.created_at)"></td>
                         <td class="px-3 py-3">
-                            <button type="button" x-on:click="openDrawer(product(m.product_id))" class="text-left hover:text-brand-700 dark:hover:text-brand-400">
-                                <span class="block max-w-[240px] truncate font-medium text-zinc-900 dark:text-white" x-text="product(m.product_id).name"></span>
-                                <span class="tabular block text-xs text-zinc-500" x-text="product(m.product_id).code"></span>
+                            <button type="button" x-on:click="openDrawer(item(m.item_id))" class="text-left hover:text-brand-700 dark:hover:text-brand-400">
+                                <span class="flex max-w-[280px] items-center font-medium text-zinc-900 dark:text-white"><span class="truncate" x-text="m.name"></span><span x-show="m.size" class="tabular ml-1.5 shrink-0 rounded-md bg-zinc-100 px-1.5 py-px text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" x-text="m.size"></span></span>
+                                <span class="tabular block text-xs text-zinc-500" x-text="m.code"></span>
                             </button>
                         </td>
                         <td class="px-3 py-3"><span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset" x-bind:class="badge(m.type)" x-text="typeLabel(m.type)"></span></td>
@@ -98,7 +98,7 @@
 
     <div x-show="! loading && ! filteredMovements.length" x-cloak>
         <x-ui.empty-state icon="history" title="No movements found" description="Nothing matches these filters. Try a longer date range or another type.">
-            <x-ui.button variant="secondary" x-on:click="resetMovementFilters()">Show all movements</x-ui.button>
+            <x-ui.button variant="secondary" x-on:click="resetMovementFilters()">Show the last 90 days</x-ui.button>
         </x-ui.empty-state>
     </div>
 

@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Models;
+
+use App\Support\Barcode;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * One size of a product, with its own stock and barcode. A product that
+ * doesn't come in sizes has a single one with an empty name.
+ *
+ * `stock` is only ever changed by moveStock() and countStock(), so it always
+ * matches the movements.
+ */
+#[Fillable(['name', 'barcode', 'position', 'is_active'])]
+class ProductSize extends Model
+{
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'name' => '',
+        'stock' => 0,
+        'is_active' => true,
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean'];
+    }
+
+    protected static function booted(): void
+    {
+        // The shop's items have no barcodes of their own, so every size gets one.
+        static::saved(function (self $size) {
+            if ($size->barcode === null) {
+                $size->barcode = Barcode::forSize($size);
+                $size->saveQuietly();
+            }
+        });
+    }
+
+    /** @return BelongsTo<Product, $this> */
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    /** @return HasMany<StockMovement, $this> */
+    public function movements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    /** @return HasOne<StockMovement, $this> */
+    public function latestMovement(): HasOne
+    {
+        return $this->hasOne(StockMovement::class)->latestOfMany();
+    }
+
+    public function cannotRemoveMessage(): string
+    {
+        $size = $this->name === '' ? 'This product without a size' : "Size {$this->name}";
+
+        return "{$size} still has {$this->stock} in stock. Set its stock to zero in Inventory before you remove it.";
+    }
+
+    /** Add stock, or take it away with a negative quantity. */
+    public function moveStock(User $user, string $type, int $quantity, ?string $note = null): StockMovement
+    {
+        return $this->changeStock($user, $type, fn () => $quantity, $note);
+    }
+
+    /** Set the stock to what was counted on the shelf. */
+    public function countStock(User $user, int $counted, ?string $note = null): StockMovement
+    {
+        return $this->changeStock($user, 'count', fn (int $stock) => $counted - $stock, $note);
+    }
+
+    /** @param  callable(int): int  $change  Gets the current stock, returns how much to add. */
+    private function changeStock(User $user, string $type, callable $change, ?string $note): StockMovement
+    {
+        return DB::transaction(function () use ($user, $type, $change, $note) {
+            // Lock the row, so two people can't both use the last item.
+            $stock = (int) self::whereKey($this->id)->lockForUpdate()->value('stock');
+            $quantity = $change($stock);
+
+            if ($quantity === 0) {
+                throw ValidationException::withMessages(['quantity' => 'This matches the current stock, so there is nothing to change.']);
+            }
+
+            if ($stock + $quantity < 0) {
+                throw ValidationException::withMessages(['quantity' => "Only {$stock} in stock."]);
+            }
+
+            $this->stock = $stock + $quantity;
+            $this->save();
+
+            return $this->movements()->create([
+                'user_id' => $user->id,
+                'type' => $type,
+                'quantity' => $quantity,
+                'balance_after' => $this->stock,
+                'unit_cost' => $this->product->average_cost,
+                'note' => $note,
+            ]);
+        });
+    }
+}
