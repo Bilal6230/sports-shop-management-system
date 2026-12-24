@@ -69,19 +69,16 @@
                             <span x-text="lastSeen(s.last_active_at)" x-bind:class="s.is_active && isOnline(s.last_active_at) && 'font-medium text-brand-700 dark:text-brand-400'"></span>
                         </td>
                         <td class="px-4 py-3 text-right">
-                            <div x-show="s.can_edit" class="relative inline-block" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape="open = false">
-                                <button type="button" x-on:click="open = ! open" class="grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800" x-bind:aria-label="'Actions for ' + s.name"><x-icon name="ellipsis" /></button>
-                                <div x-show="open" x-cloak x-transition.origin.top.right class="absolute right-0 z-20 mt-1 w-52 rounded-xl bg-white p-1.5 text-left shadow-(--shadow-pop) ring-1 ring-zinc-900/5 dark:bg-zinc-900 dark:ring-white/10">
-                                    <button type="button" x-on:click="open = false; openEdit(s)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="square-pen" class="text-zinc-400" /> Edit details</button>
-                                    <button type="button" x-show="s.can_manage" x-on:click="open = false; openReset(s)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="key-round" class="text-zinc-400" /> Reset password</button>
-                                    <template x-if="s.can_manage">
-                                        <div class="mt-1 border-t border-zinc-100 pt-1 dark:border-zinc-800">
-                                            <button type="button" x-show="s.is_active" x-on:click="open = false; statusTarget = s" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><x-icon name="user-x" /> Deactivate</button>
-                                            <button type="button" x-show="! s.is_active" x-on:click="open = false; statusTarget = s" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="user-check" class="text-zinc-400" /> Reactivate</button>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
+                            <x-ui.row-menu label="'Actions for ' + s.name" width="w-52" x-show="s.can_edit">
+                                <button type="button" x-on:click="open = false; openEdit(s)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="square-pen" class="text-zinc-400" /> Edit details</button>
+                                <button type="button" x-show="s.can_manage" x-on:click="open = false; openReset(s)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="key-round" class="text-zinc-400" /> Reset password</button>
+                                <template x-if="s.can_manage">
+                                    <div class="mt-1 border-t border-zinc-100 pt-1 dark:border-zinc-800">
+                                        <button type="button" x-show="s.is_active" x-on:click="open = false; statusTarget = s" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><x-icon name="user-x" /> Deactivate</button>
+                                        <button type="button" x-show="! s.is_active" x-on:click="open = false; statusTarget = s" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="user-check" class="text-zinc-400" /> Reactivate</button>
+                                    </div>
+                                </template>
+                            </x-ui.row-menu>
                         </td>
                     </tr>
                 </template>

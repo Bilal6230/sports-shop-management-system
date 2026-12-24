@@ -14,6 +14,7 @@ import cashPage from './cash';
 import reportsPage from './reports';
 import staffPage from './staff';
 import settingsPage from './settings';
+import rowMenu from './row-menu';
 import { salesTrendChart } from './charts';
 
 Alpine.plugin([focus, collapse, persist]);
@@ -30,6 +31,7 @@ Alpine.data('cashPage', cashPage);
 Alpine.data('reportsPage', reportsPage);
 Alpine.data('staffPage', staffPage);
 Alpine.data('settingsPage', settingsPage);
+Alpine.data('rowMenu', rowMenu);
 Alpine.data('salesTrendChart', salesTrendChart);
 
 window.Alpine = Alpine;

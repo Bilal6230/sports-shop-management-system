@@ -44,13 +44,10 @@
                     </button>
                     <span class="hidden w-24 shrink-0 text-sm text-zinc-600 md:block dark:text-zinc-400" x-text="e.paid_from"></span>
                     <span class="tabular w-24 shrink-0 text-right text-sm font-semibold text-zinc-900 dark:text-white" x-text="rs(e.amount)"></span>
-                    <div class="relative shrink-0" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape="open = false">
-                        <button type="button" x-on:click="open = ! open" class="grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800" x-bind:aria-label="'Actions for ' + e.description"><x-icon name="ellipsis" /></button>
-                        <div x-show="open" x-cloak x-transition.origin.top.right class="absolute right-0 z-20 mt-1 w-40 rounded-xl bg-white p-1.5 shadow-(--shadow-pop) ring-1 ring-zinc-900/5 dark:bg-zinc-900 dark:ring-white/10">
-                            <button type="button" x-on:click="open = false; openEdit(e)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="square-pen" class="text-zinc-400" /> Edit</button>
-                            <button type="button" x-on:click="open = false; deleteTarget = e" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><x-icon name="trash-2" /> Delete</button>
-                        </div>
-                    </div>
+                    <x-ui.row-menu label="'Actions for ' + e.description" width="w-40" class="shrink-0">
+                        <button type="button" x-on:click="open = false; openEdit(e)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="square-pen" class="text-zinc-400" /> Edit</button>
+                        <button type="button" x-on:click="open = false; deleteTarget = e" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><x-icon name="trash-2" /> Delete</button>
+                    </x-ui.row-menu>
                 </li>
             </template>
         </ul>
