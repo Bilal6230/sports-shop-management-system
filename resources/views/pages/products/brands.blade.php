@@ -20,13 +20,13 @@
                             </div>
                         </td>
                         <td class="px-3 py-3 text-zinc-600 dark:text-zinc-300"><span class="inline-flex items-center gap-1.5"><x-icon name="globe" class="size-3.5 text-zinc-400" /><span x-text="b.country || '—'"></span></span></td>
-                        <td class="tabular px-3 py-3 text-right font-medium" x-text="countIn('brand', b.name)"></td>
+                        <td class="tabular px-3 py-3 text-right font-medium" x-text="countIn('brand_id', b.id)"></td>
                         <td class="px-3 py-3">
                             <div class="flex items-center gap-3">
                                 <div class="h-1.5 w-40 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                                    <div class="h-full rounded-full bg-brand-500" x-bind:style="'width:' + (countIn('brand', b.name) / products.length * 100) + '%'"></div>
+                                    <div class="h-full rounded-full bg-brand-500" x-bind:style="'width:' + shareOf(b) + '%'"></div>
                                 </div>
-                                <span class="tabular text-xs text-zinc-500" x-text="Math.round(countIn('brand', b.name) / products.length * 100) + '%'"></span>
+                                <span class="tabular text-xs text-zinc-500" x-text="Math.round(shareOf(b)) + '%'"></span>
                             </div>
                         </td>
                         <td class="px-5 py-3">
@@ -39,5 +39,10 @@
                 </template>
             </tbody>
         </table>
+    </div>
+    <div x-show="! brands.length" x-cloak>
+        <x-ui.empty-state icon="tag" title="No brands yet" description="Add the brands you sell. A product can also be saved without one.">
+            <x-ui.button icon="plus" x-on:click="openBrand()">Add brand</x-ui.button>
+        </x-ui.empty-state>
     </div>
 </div>

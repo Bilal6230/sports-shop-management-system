@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\BrandController;
 use App\Http\Controllers\CashController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InventoryController;
@@ -16,8 +18,9 @@ use App\Http\Controllers\StaffController;
 use Illuminate\Support\Facades\Route;
 
 /*
- | Login, staff and My account are live. The other screens still run on dummy
- | data from app/Demo, but are already limited to the roles that may open them.
+ | Login, staff, My account, products and inventory are live. The other screens
+ | still run on dummy data from app/Demo, but are already limited to the roles
+ | that may open them.
  */
 
 Route::redirect('/', '/login');
@@ -36,14 +39,27 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
     Route::middleware('password.changed')->group(function () {
         Route::get('/pos', PosController::class)->middleware('can:pos.sell')->name('pos');
         Route::get('/dashboard', DashboardController::class)->middleware('can:reports.view')->name('dashboard');
-        Route::get('/products', ProductController::class)->middleware('can:products.manage')->name('products');
-        Route::get('/inventory', InventoryController::class)->middleware('can:inventory.adjust')->name('inventory');
         Route::get('/purchases', PurchaseController::class)->middleware('can:purchases.manage')->name('purchases');
         // Everyone can open Sales History; without sales.view it only has their own sales.
         Route::get('/sales', SalesController::class)->name('sales');
         Route::get('/expenses', ExpenseController::class)->middleware('can:expenses.manage')->name('expenses');
         Route::get('/cash', CashController::class)->middleware('can:cash.view')->name('cash');
         Route::get('/reports', ReportController::class)->middleware('can:reports.view')->name('reports');
+
+        Route::middleware('can:products.manage')->group(function () {
+            Route::get('/products', [ProductController::class, 'index'])->name('products');
+            Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+            Route::put('/products/status', [ProductController::class, 'updateStatus'])->name('products.status');
+            Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update');
+            Route::apiResource('categories', CategoryController::class)->only(['store', 'update', 'destroy']);
+            Route::apiResource('brands', BrandController::class)->only(['store', 'update', 'destroy']);
+        });
+
+        Route::middleware('can:inventory.adjust')->controller(InventoryController::class)->group(function () {
+            Route::get('/inventory', 'index')->name('inventory');
+            Route::post('/inventory/adjustments', 'adjust')->name('inventory.adjust');
+            Route::get('/inventory/{size}/history', 'history')->name('inventory.history');
+        });
 
         Route::middleware('can:staff.manage')->controller(StaffController::class)->group(function () {
             Route::get('/staff', 'index')->name('staff');

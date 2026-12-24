@@ -23,6 +23,7 @@
         "@alpinejs/focus": "^3.17.6",
         "@alpinejs/persist": "^3.17.6",
         "alpinejs": "^3.17.6",
-        "chart.js": "^4.6.3"
+        "chart.js": "^4.6.3",
+        "jsbarcode": "^3.12.3"
     }
 }
