@@ -12,7 +12,8 @@ The client approved the screens, so each module is now moving from dummy data to
 | B2 | Products with sizes, categories, brands, stock and adjustments, barcode labels | Live |
 | B3 | Purchases with bilti (freight), returns to parties, party khata | Live |
 | B4 | POS: real products and sizes, saved sales, receipts | Live |
-| Next | Sales history with returns and exchanges, expenses, cash, reports, shop settings | Still on dummy data from `app/Demo` |
+| B5 | Sales history: returns, exchanges, refunds, cancelling a sale | Live |
+| Next | Expenses, cash, reports, shop settings | Still on dummy data from `app/Demo` |
 
 ### Screens (Stage A)
 
@@ -80,6 +81,18 @@ The owner adds everyone else in Staff Management.
 - The POS gives every bill a token. If the same bill is sent twice, for example after a lost connection, the server answers with the sale it already saved.
 - Money received is in `sale_payments`, apart from the sale, so a bill can later be paid in parts (customer udhar khata).
 - Prices and stock on an open POS refresh every 5 minutes and after each sale. Products added meanwhile show after a reload.
+
+## Sales history, returns and exchanges
+
+- A bill never changes. `SaleReturn::record()` saves what comes back beside it, with the stock and the money, and `sales.status` follows. Returns always need the original bill.
+- In an exchange, the goods given join the sale as `sale_items` with a `sale_return_id`, so they can be returned or swapped later. `Sale::items()` and `payments()` only have the bill's own rows; `allItems()` has everything.
+- Goods come back at what was really paid. A bill discount is shared by value, and the refunds of a whole bill add up to exactly its total.
+- New goods follow the POS price rules, at the bill's own price list. Another size of the same product may keep the price the customer paid.
+- Goods marked as damaged are recorded as returned and then as damaged, so they don't go back on sale. The average cost doesn't change.
+- After `SaleReturn::DAYS` (7) days only the owner can take goods back.
+- A sale can be cancelled on the day it was made, with a reason: by whoever made it, or by staff with `sales.cancel`. Not once something was returned.
+- Refunds are `sale_payments` below zero. Leave out the payments of cancelled sales when adding up money.
+- The lists are searched and paged on the server (`/sales/list`).
 
 ## Staff roles
 

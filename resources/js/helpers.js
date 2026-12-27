@@ -21,6 +21,10 @@ export function when(iso) {
 
 export const longDate = (iso) => new Date(iso).toLocaleString('en-PK', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+// Names one bill or return, so the server saves it once however often it's sent.
+// Not crypto.randomUUID(), which is missing on a plain http:// address.
+export const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
 /**
  * Send a change to the server as JSON. Returns `{ data }` when it worked, or
  * `{ errors, message }` when it didn't: `errors` has one message per field.

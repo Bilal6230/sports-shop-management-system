@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,11 +13,29 @@ use Illuminate\Validation\ValidationException;
 /**
  * A bill made at the POS. Saving one takes the stock out of each size, and
  * keeps the average cost of that moment so its profit never changes later.
+ *
+ * The bill itself never changes. What the customer brings back or swaps is
+ * kept beside it in sale_returns.
  */
-#[Fillable(['token', 'user_id', 'price_list', 'subtotal', 'discount', 'total'])]
+#[Fillable(['token', 'user_id', 'price_list', 'subtotal', 'discount', 'total', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason'])]
 class Sale extends Model
 {
     public const PRICE_LISTS = ['retail', 'wholesale'];
+
+    /** `status` => [label, badge tone] */
+    public const STATUSES = [
+        'completed' => ['Completed', 'brand'],
+        'partial' => ['Part returned', 'amber'],
+        'returned' => ['Returned', 'red'],
+        'exchanged' => ['Exchanged', 'violet'],
+        'cancelled' => ['Cancelled', 'zinc'],
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['cancelled_at' => 'datetime'];
+    }
 
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
@@ -24,16 +43,56 @@ class Sale extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** @return HasMany<SaleItem, $this> */
+    /** @return BelongsTo<User, $this> */
+    public function canceller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
+    /**
+     * The lines of the bill.
+     *
+     * @return HasMany<SaleItem, $this>
+     */
     public function items(): HasMany
+    {
+        return $this->allItems()->whereNull('sale_return_id');
+    }
+
+    /**
+     * Also what the customer took later in an exchange.
+     *
+     * @return HasMany<SaleItem, $this>
+     */
+    public function allItems(): HasMany
     {
         return $this->hasMany(SaleItem::class);
     }
 
-    /** @return HasMany<SalePayment, $this> */
+    /**
+     * What was paid for the bill. Money for returns and exchanges belongs to those.
+     *
+     * @return HasMany<SalePayment, $this>
+     */
     public function payments(): HasMany
     {
-        return $this->hasMany(SalePayment::class);
+        return $this->hasMany(SalePayment::class)->whereNull('sale_return_id');
+    }
+
+    /** @return HasMany<SaleReturn, $this> */
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class);
+    }
+
+    /**
+     * Without the permission to see all sales, staff only have their own.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        $query->unless($user->hasPermission('sales.view'), fn (Builder $query) => $query->where('user_id', $user->id));
     }
 
     public function reference(): string
@@ -118,6 +177,52 @@ class Sale extends Model
         });
     }
 
+    /** Whether this user may still take goods of this sale back, or swap them. */
+    public function canTakeBack(User $user): bool
+    {
+        return $user->isOwner() || $this->created_at->startOfDay()->gte(today()->subDays(SaleReturn::DAYS));
+    }
+
+    /** Staff cancel their own sales, and only on the same day. Later the goods have to be returned. */
+    public function canCancel(User $user): bool
+    {
+        return $this->status === 'completed'
+            && $this->created_at->isToday()
+            && ($this->user_id === $user->id || $user->hasPermission('sales.cancel'));
+    }
+
+    /** Undo a sale that was made by mistake: the goods go back into stock and its money no longer counts. */
+    public function cancel(User $user, string $reason): void
+    {
+        DB::transaction(function () use ($user, $reason) {
+            $sale = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
+
+            self::refuseIf($sale->status === 'cancelled', 'sale', "{$sale->reference()} is already cancelled.");
+            self::refuseIf($sale->status !== 'completed', 'sale', 'Goods from this bill were already returned or exchanged. Return the rest instead.');
+            self::refuseIf(! $sale->canCancel($user), 'sale', 'A sale can only be cancelled on the day it was made. Return the goods instead.');
+
+            // Always in the same order, so two saves can't wait for each other.
+            foreach ($sale->items()->with('size.product')->orderBy('product_size_id')->get() as $item) {
+                $item->size->is_active = true;
+                $item->size->moveStock($user, 'sale', $item->quantity, 'Sale cancelled', $item->unit_cost, $sale->reference());
+            }
+
+            $sale->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $user->id, 'cancel_reason' => $reason]);
+            Activity::record($user, 'sale', 'Cancelled a sale', mb_strimwidth("{$sale->reference()}, ".rs($sale->total).": {$reason}", 0, 250, '…'));
+        });
+    }
+
+    public function refreshStatus(): void
+    {
+        $left = $this->allItems()->withReturned()->get()->sum(fn (SaleItem $item) => $item->quantity - (int) $item->returned);
+
+        $this->update(['status' => match (true) {
+            $left === 0 => 'returned',
+            $this->returns()->where('type', 'exchange')->exists() => 'exchanged',
+            default => 'partial',
+        }]);
+    }
+
     /**
      * This sale, if the bill sent again is the one it was made from.
      *
@@ -137,7 +242,7 @@ class Sale extends Model
         return $this;
     }
 
-    private static function refuseIf(bool $wrong, string $field, string $message): void
+    public static function refuseIf(bool $wrong, string $field, string $message): void
     {
         if ($wrong) {
             throw ValidationException::withMessages([$field => $message]);

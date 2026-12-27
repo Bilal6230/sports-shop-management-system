@@ -1,174 +1,144 @@
 /**
  * Sales History page: sales, returns and exchanges in one workspace.
  *
- * Stage A: runs in the browser on dummy data. In Stage B a return or exchange
- * posts to the server, which updates stock, cash and profit in one transaction
- * against the original invoice.
+ * The server searches and pages the lists. A return, exchange or cancelled sale
+ * is saved there too, which changes the stock, the money and the bill together.
  */
-import { rs, when, longDate, daysAgo, downloadCsv, inRange, printPage } from './helpers';
+import { rs, when, longDate, findItems, printPage, send, newToken } from './helpers';
 
-const PAGE_SIZE = 12;
-
-const STATUS = {
-    completed: { label: 'Completed', tone: 'brand' },
-    partial: { label: 'Part returned', tone: 'amber' },
-    returned: { label: 'Returned', tone: 'red' },
-    exchanged: { label: 'Exchanged', tone: 'violet' },
-};
-
-export const RETURN_REASONS = ['Wrong size', 'Faulty item', 'Customer changed mind', 'Bought by mistake', 'Other'];
-
-export default function salesPage({ sales, returns, exchanges, products, methods, tab }) {
+export default function salesPage({ tab, accounts, reasons, canWholesale }) {
     return {
         tab,
-        sales,
-        returns,
-        exchanges,
-        products,
-        methods,
-        reasons: RETURN_REASONS,
-        statuses: STATUS,
+        accounts,
+        reasons,
         loading: true,
+
+        // The list on screen, and the figures above it.
+        rows: [],
+        listed: '', // The tab these rows belong to.
+        total: 0,
+        pages: 1,
+        sum: 0,
+        summary: { today: 0, today_count: 0, week: 0, week_count: 0, refunds: 0, returns_count: 0, exchanges_count: 0 },
+        page: 1,
+        request: 0,
 
         search: '',
         range: '7d',
-        filterMethod: '',
+        filterAccount: '',
         filterStatus: '',
-        page: 1,
         rSearch: '',
 
-        viewingId: null,
+        viewing: null,
         printing: null,
 
-        returnOpen: false,
-        ret: null,
-        exchangeOpen: false,
-        exc: null,
+        // A return, or an exchange when `form.exchange` is on.
+        formOpen: false,
+        form: null,
+        products: [],
         productQuery: '',
         touched: false,
+        saving: false,
+        serverError: null,
+
+        cancelOpen: false,
+        cancelReason: '',
 
         init() {
-            setTimeout(() => (this.loading = false), 450);
             this.$watch('tab', (value) => {
                 const url = new URL(window.location);
                 value === 'sales' ? url.searchParams.delete('tab') : url.searchParams.set('tab', value);
                 window.history.replaceState({}, '', url);
+                this.rows = [];
+                this.listed = '';
+                this.rSearch = '';
+                this.loading = true;
+                this.first();
             });
-            for (const key of ['search', 'range', 'filterMethod', 'filterStatus']) this.$watch(key, () => (this.page = 1));
+            for (const key of ['search', 'range', 'filterAccount', 'filterStatus', 'rSearch']) this.$watch(key, () => this.first());
+            this.load();
         },
 
-        // ---- Summary ----------------------------------------------------
+        // ---- Lists ------------------------------------------------------
 
-        // Net value of a sale after returns (exchanges keep the sale value).
-        net(sale) {
-            const refunded = this.returns.filter((r) => r.sale_id === sale.id).reduce((s, r) => s + r.refund, 0);
-            return sale.total - refunded;
+        first() {
+            this.page = 1;
+            this.load();
         },
 
-        get totals() {
-            const sum = (list) => list.reduce((s, x) => s + this.net(x), 0);
-            const today = this.sales.filter((s) => daysAgo(s.created_at) === 0);
-            const week = this.sales.filter((s) => daysAgo(s.created_at) < 7);
-            const recentReturns = this.returns.filter((r) => daysAgo(r.created_at) < 30);
-            return {
-                today: sum(today),
-                todayCount: today.length,
-                week: sum(week),
-                weekCount: week.length,
-                refunds: recentReturns.reduce((s, r) => s + r.refund, 0),
-                returnsCount: recentReturns.length,
-                exchangesCount: this.exchanges.filter((e) => daysAgo(e.created_at) < 30).length,
-            };
+        go(page) {
+            this.page = page;
+            this.load();
         },
 
-        // ---- Sales list -------------------------------------------------
-
-        get filtered() {
-            const q = this.search.trim().toLowerCase();
-            return this.sales.filter((s) => {
-                if (!inRange(s.created_at, this.range)) return false;
-                if (this.filterMethod && s.payment !== this.filterMethod) return false;
-                if (this.filterStatus && s.status !== this.filterStatus) return false;
-                if (!q) return true;
-                return [s.invoice, s.cashier, ...s.items.map((i) => i.name), ...s.items.map((i) => i.code)].some((v) => v.toLowerCase().includes(q));
-            });
+        get filters() {
+            return { search: this.search.trim(), range: this.range, account: this.filterAccount, status: this.filterStatus };
         },
 
-        get rows() {
-            return this.filtered.slice((this.page - 1) * PAGE_SIZE, this.page * PAGE_SIZE);
+        async load() {
+            const request = ++this.request;
+            const query = this.tab === 'sales' ? this.filters : { search: this.rSearch.trim() };
+            const { data, message } = await send('GET', '/sales/list?' + new URLSearchParams({ tab: this.tab, page: this.page, ...query }));
+            if (request !== this.request) return; // A newer search is already on its way.
+            this.loading = false;
+            if (!data) return this.toast(message, 'error');
+            if (this.page > data.pages) return this.go(data.pages);
+            this.listed = this.tab;
+            for (const key of ['rows', 'total', 'pages', 'sum', 'summary']) this[key] = data[key];
         },
 
-        get pageCount() {
-            return Math.max(1, Math.ceil(this.filtered.length / PAGE_SIZE));
+        // Rows of another tab are never drawn while the next list is on its way.
+        rowsOf(tab) {
+            return this.listed === tab ? this.rows : [];
         },
 
         get rangeLabel() {
-            const total = this.filtered.length;
-            if (!total) return 'No sales';
-            const start = (this.page - 1) * PAGE_SIZE + 1;
-            return `${start}–${Math.min(start + PAGE_SIZE - 1, total)} of ${total} · ${rs(this.filtered.reduce((s, x) => s + this.net(x), 0))}`;
+            if (!this.total) return this.tab === 'sales' ? 'No sales' : `No ${this.tab}`;
+            const start = (this.page - 1) * 12 + 1;
+            return `${start}–${start + this.rows.length - 1} of ${this.total}` + (this.tab === 'sales' ? ` · ${rs(this.sum)}` : '');
         },
 
         resetFilters() {
             this.search = '';
             this.range = 'all';
-            this.filterMethod = '';
+            this.filterAccount = '';
             this.filterStatus = '';
         },
 
         units(sale) {
-            return sale.items.reduce((s, i) => s + i.qty, 0);
+            return this.bill(sale).reduce((s, i) => s + i.qty, 0);
         },
 
-        statusLabel(status) {
-            return STATUS[status].label;
+        // The lines of the bill itself, without goods given in an exchange.
+        bill(sale) {
+            return sale.items.filter((i) => !i.exchange);
+        },
+
+        names(items) {
+            return items.map((i) => i.name + (i.qty > 1 ? ` × ${i.qty}` : '')).join(', ');
         },
 
         exportCsv() {
-            const rows = this.filtered.map((s) => [s.invoice, longDate(s.created_at), s.items.length, this.units(s), s.subtotal, s.discount, s.total, this.net(s), s.payment, s.cashier, this.statusLabel(s.status)]);
-            downloadCsv('sales.csv', [['Invoice', 'Date', 'Products', 'Units', 'Subtotal', 'Discount', 'Total', 'Net after returns', 'Payment', 'Cashier', 'Status'], ...rows]);
-            this.toast(`Exported ${rows.length} sales.`);
-        },
-
-        get filteredReturns() {
-            const q = this.rSearch.trim().toLowerCase();
-            return this.returns.filter((r) => !q || [r.reference, r.invoice, r.reason, ...r.items.map((i) => i.name)].some((v) => v.toLowerCase().includes(q)));
-        },
-
-        get filteredExchanges() {
-            const q = this.rSearch.trim().toLowerCase();
-            return this.exchanges.filter((e) => !q || [e.reference, e.invoice, ...e.returned.map((i) => i.name), ...e.issued.map((i) => i.name)].some((v) => v.toLowerCase().includes(q)));
+            window.location.href = '/sales/export?' + new URLSearchParams(this.filters);
         },
 
         // ---- Sale detail ------------------------------------------------
 
-        get viewing() {
-            return this.viewingId ? this.sales.find((s) => s.id === this.viewingId) : null;
+        open(sale) {
+            this.viewing = sale;
         },
 
-        open(saleId) {
-            this.viewingId = saleId;
+        async openSale(id) {
+            const { data, message } = await send('GET', `/sales/${id}`);
+            data ? this.open(data.sale) : this.toast(message, 'error');
         },
 
-        openInvoice(invoice) {
-            const sale = this.sales.find((s) => s.invoice === invoice);
-            if (sale) this.open(sale.id);
+        left(sale) {
+            return sale.status === 'cancelled' ? 0 : sale.items.reduce((s, i) => s + i.qty - i.returned, 0);
         },
 
-        historyOf(sale) {
-            return [
-                ...this.returns.filter((r) => r.sale_id === sale.id).map((r) => ({ ...r, kind: 'return' })),
-                ...this.exchanges.filter((e) => e.sale_id === sale.id).map((e) => ({ ...e, kind: 'exchange' })),
-            ].sort((a, b) => b.created_at.localeCompare(a.created_at));
-        },
-
-        returnable(sale) {
-            return sale.items.reduce((s, i) => s + i.qty - i.returned, 0);
-        },
-
-        // Share of the bill actually paid, so refunds respect the bill discount.
-        ratio(sale) {
-            return sale.subtotal ? sale.total / sale.subtotal : 1;
+        canTakeBack(sale) {
+            return !sale.too_old && this.left(sale) > 0;
         },
 
         reprint(sale) {
@@ -176,157 +146,173 @@ export default function salesPage({ sales, returns, exchanges, products, methods
             this.$nextTick(printPage);
         },
 
-        // ---- Return -----------------------------------------------------
+        // ---- Return and exchange ----------------------------------------
 
-        openReturn(sale) {
-            this.ret = {
-                sale_id: sale.id,
-                lines: sale.items.filter((i) => i.qty > i.returned).map((i) => ({ product_id: i.product_id, name: i.name, code: i.code, price: i.price, max: i.qty - i.returned, qty: 0 })),
-                reason: '',
-                method: sale.payment,
-                note: '',
-            };
-            if (this.ret.lines.length === 1) this.ret.lines[0].qty = this.ret.lines[0].max;
-            this.touched = false;
-            this.returnOpen = true;
-        },
-
-        get returnSale() {
-            return this.ret ? this.sales.find((s) => s.id === this.ret.sale_id) : null;
-        },
-
-        get refund() {
-            if (!this.ret) return 0;
-            return Math.round(this.ret.lines.reduce((s, l) => s + l.qty * l.price, 0) * this.ratio(this.returnSale));
-        },
-
-        get returnErrors() {
-            const e = {};
-            if (!this.ret) return e;
-            if (!this.ret.lines.some((l) => l.qty > 0)) e.lines = 'Choose at least one item to return.';
-            if (!this.ret.reason) e.reason = 'Choose a reason.';
-            return e;
-        },
-
-        saveReturn() {
-            this.touched = true;
-            if (Object.keys(this.returnErrors).length) return;
-
-            const sale = this.returnSale;
-            const items = this.ret.lines.filter((l) => l.qty > 0).map(({ product_id, name, qty, price }) => ({ product_id, name, qty, price }));
-            for (const line of items) {
-                sale.items.find((i) => i.product_id === line.product_id).returned += line.qty;
-                const product = this.products.find((p) => p.id === line.product_id);
-                if (product) product.stock += line.qty;
+        async openForm(sale, exchange) {
+            if (exchange && sale.price_list === 'wholesale' && !canWholesale) {
+                return this.toast('This bill is at wholesale prices. Ask someone who can sell at wholesale.', 'warning');
             }
-            sale.status = this.returnable(sale) === 0 ? 'returned' : 'partial';
-
-            const number = Math.max(30, ...this.returns.map((r) => Number(r.reference.slice(4)))) + 1;
-            this.returns.unshift({
-                id: Math.max(0, ...this.returns.map((r) => r.id)) + 1,
-                reference: `RET-${String(number).padStart(4, '0')}`,
-                invoice: sale.invoice,
-                sale_id: sale.id,
-                created_at: new Date().toISOString(),
-                items,
-                refund: this.refund,
-                method: this.ret.method,
-                reason: this.ret.reason,
-                user: 'Owner',
-            });
-            this.toast(`Return saved. ${rs(this.refund)} refunded by ${this.ret.method}, ${items.reduce((s, i) => s + i.qty, 0)} units back in stock.`);
-            this.returnOpen = false;
-        },
-
-        // ---- Exchange ---------------------------------------------------
-
-        openExchange(sale) {
-            this.exc = {
-                sale_id: sale.id,
-                lines: sale.items.filter((i) => i.qty > i.returned).map((i) => ({ product_id: i.product_id, name: i.name, price: i.price, max: i.qty - i.returned, qty: 0 })),
+            this.form = {
+                token: newToken(),
+                sale,
+                exchange,
+                lines: sale.items.filter((i) => i.qty > i.returned).map((i) => ({ ...i, max: i.qty - i.returned, back: 0 })),
                 issued: [],
-                method: 'Cash',
+                reason: '',
+                damaged: false,
+                account: sale.account,
             };
-            if (this.exc.lines.length === 1) this.exc.lines[0].qty = 1;
+            if (this.form.lines.length === 1) this.form.lines[0].back = exchange ? 1 : this.form.lines[0].max;
             this.productQuery = '';
             this.touched = false;
-            this.exchangeOpen = true;
+            this.serverError = null;
+            this.formOpen = true;
+
+            if (!exchange) return;
+            this.products = [];
+            const { data, message } = await send('GET', '/sales/products');
+            data ? (this.products = data.products) : this.toast(message, 'error');
         },
 
-        get exchangeSale() {
-            return this.exc ? this.sales.find((s) => s.id === this.exc.sale_id) : null;
+        // Faulty goods shouldn't be sold again, unless someone says they can.
+        reasonChosen() {
+            this.form.damaged = this.form.reason === 'Faulty item';
+        },
+
+        // What the customer paid for the goods coming back. The bill's discount is
+        // shared by value, the same way the server does it.
+        get returnedValue() {
+            if (!this.form) return 0;
+            const { sale, lines } = this.form;
+            const paid = (value) => (sale.subtotal ? Math.round((sale.total * value) / sale.subtotal) : 0);
+            const before = this.bill(sale).reduce((s, i) => s + i.returned * i.price, 0);
+            const back = lines.filter((l) => !l.exchange).reduce((s, l) => s + l.back * l.price, 0);
+            return paid(before + back) - paid(before) + lines.filter((l) => l.exchange).reduce((s, l) => s + l.back * l.price, 0);
         },
 
         get productMatches() {
-            const q = this.productQuery.trim().toLowerCase();
-            if (!q) return [];
-            return this.products.filter((p) => [p.name, p.code, p.barcode].some((v) => String(v).toLowerCase().includes(q))).slice(0, 6);
+            return this.form ? findItems(this.products, this.productQuery, (p) => `${p.name} ${p.code}`).slice(0, 6) : [];
         },
 
-        addIssued(p) {
-            const line = this.exc.issued.find((i) => i.product_id === p.id);
-            if (line) line.qty++;
-            else this.exc.issued.push({ product_id: p.id, name: p.name, code: p.code, price: p.retail_price, stock: p.stock, qty: 1 });
+        listPrice(product) {
+            return product[`${this.form.sale.price_list}_price`];
+        },
+
+        // Another size of the same product keeps the price the customer paid.
+        startPrice(line) {
+            const { sale, lines, issued } = this.form;
+            const same = lines.filter((l) => l.product_id === line.product.product_id && l.back);
+            const units = same.reduce((s, l) => s + l.back, 0);
+            const taken = issued.filter((l) => l.product.product_id === line.product.product_id).reduce((s, l) => s + l.qty, 0);
+            if (!units || units < taken) return this.listPrice(line.product);
+            if (same.length === lines.filter((l) => l.back).length) return Math.round(this.returnedValue / units);
+            return Math.round(same.reduce((s, l) => s + l.back * l.price * (l.exchange || !sale.subtotal ? 1 : sale.total / sale.subtotal), 0) / units);
+        },
+
+        // `typed` is the price agreed with the customer, if there is one.
+        issuedPrice(line) {
+            return line.typed === '' ? this.startPrice(line) : Number(line.typed);
+        },
+
+        addIssued(product) {
             this.productQuery = '';
+            const line = this.form.issued.find((l) => l.product.id === product.id);
+            if (line) line.qty++;
+            else this.form.issued.push({ product, qty: 1, typed: '' });
         },
 
-        get exchangeValues() {
-            if (!this.exc) return { returned: 0, issued: 0, difference: 0 };
-            const returned = Math.round(this.exc.lines.reduce((s, l) => s + l.qty * l.price, 0) * this.ratio(this.exchangeSale));
-            const issued = this.exc.issued.reduce((s, l) => s + l.qty * l.price, 0);
-            return { returned, issued, difference: issued - returned };
+        get issuedValue() {
+            return this.form ? this.form.issued.reduce((s, l) => s + l.qty * this.issuedPrice(l), 0) : 0;
         },
 
-        get exchangeErrors() {
+        // Above zero the customer pays it, below zero they get it back.
+        get difference() {
+            return this.issuedValue - this.returnedValue;
+        },
+
+        get formErrors() {
             const e = {};
-            if (!this.exc) return e;
-            if (!this.exc.lines.some((l) => l.qty > 0)) e.lines = 'Choose the item the customer is bringing back.';
-            if (!this.exc.issued.length) e.issued = 'Add the product the customer is taking instead.';
-            const short = this.exc.issued.find((l) => l.qty > l.stock);
-            if (short) e.issued = `Only ${short.stock} of ${short.name} in stock.`;
+            if (!this.form) return e;
+            const { lines, issued, reason, exchange } = this.form;
+            if (!lines.some((l) => l.back > 0)) e.lines = 'Choose what the customer is bringing back.';
+            if (!reason) e.reason = 'Choose a reason.';
+            if (!exchange) return e;
+            if (!issued.length) e.issued = 'Add the product the customer is taking instead.';
+            else if (issued.some((l) => !Number.isInteger(this.issuedPrice(l)) || this.issuedPrice(l) < 0)) e.issued = 'Enter every price in whole rupees.';
             return e;
         },
 
-        saveExchange() {
+        error(field) {
+            return this.touched ? (this.formErrors[field] ?? null) : null;
+        },
+
+        async saveForm() {
             this.touched = true;
-            if (Object.keys(this.exchangeErrors).length) return;
+            this.serverError = null;
+            if (this.saving || Object.keys(this.formErrors).length) return;
 
-            const sale = this.exchangeSale;
-            const { returned: returnedValue, issued: issuedValue, difference } = this.exchangeValues;
-            const returned = this.exc.lines.filter((l) => l.qty > 0).map(({ product_id, name, qty, price }) => ({ product_id, name, qty, price }));
-            const issued = this.exc.issued.map(({ product_id, name, qty, price }) => ({ product_id, name, qty, price }));
-
-            for (const line of returned) {
-                sale.items.find((i) => i.product_id === line.product_id).returned += line.qty;
-                const product = this.products.find((p) => p.id === line.product_id);
-                if (product) product.stock += line.qty;
-            }
-            for (const line of issued) this.products.find((p) => p.id === line.product_id).stock -= line.qty;
-            sale.status = 'exchanged';
-
-            const number = Math.max(8, ...this.exchanges.map((x) => Number(x.reference.slice(4)))) + 1;
-            this.exchanges.unshift({
-                id: Math.max(0, ...this.exchanges.map((x) => x.id)) + 1,
-                reference: `EXC-${String(number).padStart(4, '0')}`,
-                invoice: sale.invoice,
-                sale_id: sale.id,
-                created_at: new Date().toISOString(),
-                returned,
-                issued,
-                returned_value: returnedValue,
-                issued_value: issuedValue,
-                difference,
-                method: this.exc.method,
-                user: 'Owner',
+            const { token, sale, lines, issued, reason, damaged, account } = this.form;
+            this.saving = true;
+            const { data, message } = await send('POST', `/sales/${sale.id}/returns`, {
+                token,
+                reason,
+                damaged,
+                amount: this.difference,
+                account: this.difference ? account : null,
+                items: lines.filter((l) => l.back > 0).map((l) => ({ id: l.id, quantity: l.back })),
+                issued: issued.map((l) => ({ size_id: l.product.id, quantity: l.qty, price: this.issuedPrice(l) })),
             });
-            this.toast(difference > 0 ? `Exchange saved. Customer paid ${rs(difference)} by ${this.exc.method}.` : difference < 0 ? `Exchange saved. ${rs(-difference)} refunded by ${this.exc.method}.` : 'Exchange saved. Even swap, no money changed hands.');
-            this.exchangeOpen = false;
+            this.saving = false;
+            if (!data) {
+                this.serverError = message;
+                return;
+            }
+
+            const { reference, difference, account: used } = data.saved;
+            this.toast(`${reference} saved. ` + (difference > 0 ? `Customer paid ${rs(difference)} by ${used}.` : difference < 0 ? `${rs(-difference)} given back by ${used}.` : 'Even swap, no money changed hands.'));
+            this.formOpen = false;
+            this.changed(data.sale);
         },
 
         differenceLabel(difference) {
             if (difference > 0) return 'Customer pays';
-            if (difference < 0) return 'Refund to customer';
-            return 'Even exchange';
+            if (difference < 0) return 'Give back';
+            return 'Even swap';
+        },
+
+        // ---- Cancelling -------------------------------------------------
+
+        openCancel() {
+            this.cancelReason = '';
+            this.touched = false;
+            this.serverError = null;
+            this.cancelOpen = true;
+        },
+
+        get cancelError() {
+            return this.touched && !this.cancelReason.trim() ? 'Write why you are cancelling it.' : this.serverError;
+        },
+
+        async confirmCancel() {
+            this.touched = true;
+            this.serverError = null;
+            if (this.saving || this.cancelError) return;
+            this.saving = true;
+            const { data, message } = await send('PUT', `/sales/${this.viewing.id}/cancel`, { reason: this.cancelReason.trim() });
+            this.saving = false;
+            if (!data) {
+                this.serverError = message;
+                return;
+            }
+            this.cancelOpen = false;
+            this.toast(`${data.sale.invoice} cancelled. Its goods are back in stock.` + (data.sale.total ? ` Give back ${rs(data.sale.total)} by ${data.sale.account}.` : ''));
+            this.changed(data.sale);
+        },
+
+        // Show the sale as it is now, and refresh the list behind it.
+        changed(sale) {
+            if (this.viewing) this.viewing = sale;
+            this.load();
         },
 
         // ---- Helpers ----------------------------------------------------

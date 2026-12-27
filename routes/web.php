@@ -19,9 +19,9 @@ use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 /*
- | Login, staff, My account, products, inventory, purchases and POS are live. The other screens
- | still run on dummy data from app/Demo, but are already limited to the roles
- | that may open them.
+ | Dashboard, expenses, cash, reports and the shop's settings still run on dummy
+ | data from app/Demo, but are already limited to the roles that may open them.
+ | Everything else is live.
  */
 
 Route::redirect('/', '/login');
@@ -45,7 +45,19 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
         });
         Route::get('/dashboard', DashboardController::class)->middleware('can:reports.view')->name('dashboard');
         // Everyone can open Sales History; without sales.view it only has their own sales.
-        Route::get('/sales', SalesController::class)->name('sales');
+        Route::controller(SalesController::class)->group(function () {
+            Route::get('/sales', 'index')->name('sales');
+            Route::get('/sales/list', 'list')->name('sales.list');
+            Route::get('/sales/export', 'export')->name('sales.export');
+            Route::get('/sales/{sale}', 'show')->whereNumber('sale')->name('sales.show');
+            // Staff can cancel their own sales; anyone else's needs sales.cancel.
+            Route::put('/sales/{sale}/cancel', 'cancel')->whereNumber('sale')->name('sales.cancel');
+
+            Route::middleware('can:sales.return')->group(function () {
+                Route::get('/sales/products', 'products')->name('sales.products');
+                Route::post('/sales/{sale}/returns', 'storeReturn')->whereNumber('sale')->name('sales.returns.store');
+            });
+        });
         Route::get('/expenses', ExpenseController::class)->middleware('can:expenses.manage')->name('expenses');
         Route::get('/cash', CashController::class)->middleware('can:cash.view')->name('cash');
         Route::get('/reports', ReportController::class)->middleware('can:reports.view')->name('reports');
