@@ -110,7 +110,10 @@ export default function settingsPage({ settings, section, devices }) {
             if (!file.type.startsWith('image/')) return this.toast('Choose an image file (PNG or JPG).', 'error');
             if (file.size > 1024 * 1024) return this.toast('The logo must be smaller than 1 MB.', 'error');
             const reader = new FileReader();
-            reader.onload = () => (this.s.shop.logo = reader.result);
+            reader.onload = () => {
+                this.s.shop.logo = reader.result;
+                this.s.shop.logo_receipt = null; // it was drawn for the old logo
+            };
             reader.readAsDataURL(file);
             event.target.value = '';
         },

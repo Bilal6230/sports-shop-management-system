@@ -80,7 +80,8 @@ class SettingsController extends Controller
                 'phone' => config('shop.phone'),
                 'email' => '',
                 'ntn' => '',
-                'logo' => null,
+                'logo' => asset(config('shop.logo')),
+                'logo_receipt' => asset(config('shop.logo_receipt')),
             ],
             'receipt' => [
                 'paper' => '80mm',

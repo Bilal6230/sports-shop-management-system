@@ -10,7 +10,7 @@
                     <x-icon name="upload" /> Upload logo
                     <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" x-on:change="pickLogo($event)">
                 </label>
-                <x-ui.button variant="ghost" size="sm" class="h-9" x-show="s.shop.logo" x-cloak x-on:click="s.shop.logo = null">Remove</x-ui.button>
+                <x-ui.button variant="ghost" size="sm" class="h-9" x-show="s.shop.logo" x-cloak x-on:click="s.shop.logo = s.shop.logo_receipt = null">Remove</x-ui.button>
             </div>
         </div>
     </x-settings.row>

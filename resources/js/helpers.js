@@ -80,3 +80,10 @@ export function downloadCsv(name, rows) {
 export const RANGES = { today: 0, '7d': 6, '14d': 13, '30d': 29, '90d': 89, all: null };
 
 export const inRange = (iso, range) => RANGES[range] === null || RANGES[range] === undefined || daysAgo(iso) <= RANGES[range];
+
+// Open the print window once the pictures on the page to print (the shop logo) have loaded.
+export async function printPage() {
+    const images = [...document.querySelectorAll('#print-area img')];
+    await Promise.all(images.map((img) => img.decode().catch(() => {})));
+    window.print();
+}
