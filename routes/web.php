@@ -19,7 +19,7 @@ use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 /*
- | Login, staff, My account, products, inventory and purchases are live. The other screens
+ | Login, staff, My account, products, inventory, purchases and POS are live. The other screens
  | still run on dummy data from app/Demo, but are already limited to the roles
  | that may open them.
  */
@@ -38,7 +38,11 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
     Route::post('/new-password', [AccountController::class, 'storeNewPassword'])->name('password.store');
 
     Route::middleware('password.changed')->group(function () {
-        Route::get('/pos', PosController::class)->middleware('can:pos.sell')->name('pos');
+        Route::middleware('can:pos.sell')->controller(PosController::class)->group(function () {
+            Route::get('/pos', 'index')->name('pos');
+            Route::get('/pos/products', 'products')->name('pos.products');
+            Route::post('/pos/sales', 'store')->name('pos.sales.store');
+        });
         Route::get('/dashboard', DashboardController::class)->middleware('can:reports.view')->name('dashboard');
         // Everyone can open Sales History; without sales.view it only has their own sales.
         Route::get('/sales', SalesController::class)->name('sales');

@@ -65,8 +65,12 @@ export function findItems(items, query, text) {
     if (!q) return [];
     const scanned = items.filter((p) => p.barcode.toLowerCase() === q);
     if (scanned.length) return scanned;
-    const words = q.split(/\s+/);
-    return items.filter((p) => words.every((word) => text(p).toLowerCase().includes(word) || (word.length > 4 && p.barcode.toLowerCase().includes(word)))).slice(0, 8);
+    return items.filter((p) => matchesWords(q, text(p), p.barcode)).slice(0, 8);
+}
+
+export function matchesWords(query, text, barcode) {
+    const words = query.trim().toLowerCase().split(/\s+/);
+    return words.every((word) => text.toLowerCase().includes(word) || (word.length > 4 && barcode.toLowerCase().includes(word)));
 }
 
 export function downloadCsv(name, rows) {

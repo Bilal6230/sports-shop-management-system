@@ -2,67 +2,130 @@
 
 namespace App\Http\Controllers;
 
-use App\Demo\DemoProducts;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\ProductSize;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\SalePayment;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PosController extends Controller
 {
-    /** Limit for staff who can't bargain down to cost, from Settings → Sales rules. */
-    private const MAX_DISCOUNT_PERCENT = 10;
-
-    public function __invoke(Request $request): View
+    public function index(Request $request): View
     {
         $user = $request->user();
-        $seller = [
-            'name' => $user->name,
-            'role' => $user->role->name,
-            'canSeeMargin' => $user->hasPermission('pos.margin'),
-            'canGoToCost' => $user->hasPermission('pos.discount'),
-            'canSellWholesale' => $user->hasPermission('pos.wholesale'),
-            'maxDiscountPercent' => self::MAX_DISCOUNT_PERCENT,
-        ];
 
         return view('pages.pos', [
-            // Deactivated products can't be sold.
-            'products' => collect(DemoProducts::all())
-                ->where('is_active', true)
-                ->map(fn ($product) => $this->forSeller($product, $seller))
-                ->values()
-                ->all(),
-            'categories' => DemoProducts::categories(),
-            'nextInvoice' => 'INV-01288',
-            'seller' => $seller,
+            'products' => $this->catalogue($user),
+            'categories' => Category::orderBy('id')->get(['id', 'name', 'icon', 'tone'])->toArray(),
+            'accounts' => SalePayment::ACCOUNTS,
+            'seller' => [
+                'canSeeMargin' => $user->hasPermission('pos.margin'),
+                'canGoToCost' => $user->hasPermission('pos.discount'),
+                'canSellWholesale' => $user->hasPermission('pos.wholesale'),
+                'maxDiscountPercent' => Product::MAX_DISCOUNT_PERCENT,
+            ],
         ]);
     }
 
+    /** The current prices and stock, for a POS that has been open for a while. */
+    public function products(Request $request): JsonResponse
+    {
+        return response()->json(['products' => $this->catalogue($request->user())]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'token' => ['required', 'string', 'size:32', 'alpha_num:ascii'],
+            'price_list' => ['required', Rule::in(Sale::PRICE_LISTS)],
+            'items' => ['required', 'array', 'list', 'min:1', 'max:200'],
+            'items.*.size_id' => ['required', 'integer:strict', 'distinct', Rule::exists('product_sizes', 'id')],
+            'items.*.quantity' => ['required', 'integer:strict', 'min:1', 'max:100000'],
+            'items.*.list_price' => ['required', 'integer:strict', 'min:0'],
+            'items.*.price' => ['required', 'integer:strict', 'min:0'],
+            'discount' => ['required', 'integer:strict', 'min:0'],
+            'account' => ['required', Rule::in(SalePayment::ACCOUNTS)],
+            'received' => ['nullable', 'required_if:account,Cash', 'integer:strict', 'min:0', 'max:999999999'],
+        ], ['received.required_if' => 'Enter the cash received.']);
+
+        abort_if($data['price_list'] === 'wholesale' && ! $user->hasPermission('pos.wholesale'), 403);
+
+        $sale = Sale::record($user, $data);
+
+        return response()->json(['sale' => $this->receipt($sale), 'products' => $this->catalogue($user)]);
+    }
+
     /**
-     * Add the lowest price this seller may agree to, and leave out the cost
-     * and wholesale prices they aren't allowed to see.
+     * What the receipt shows.
      *
-     * @param  array<string, mixed>  $product
-     * @param  array<string, mixed>  $seller
      * @return array<string, mixed>
      */
-    private function forSeller(array $product, array $seller): array
+    private function receipt(Sale $sale): array
     {
-        $cost = $product['purchase_price'];
-        $floor = fn (int $price) => $seller['canGoToCost']
-            ? $cost
-            : max($cost, (int) ceil($price * (100 - $seller['maxDiscountPercent']) / 100));
+        $sale->load(['user', 'payments', 'items.size.product']);
+        $payment = $sale->payments->first();
 
-        $product['floor'] = ['retail' => $floor($product['retail_price'])];
+        return [
+            'invoice' => $sale->reference(),
+            'date' => $sale->created_at->toIso8601String(),
+            'cashier' => $sale->user->name,
+            'lines' => $sale->items->map(fn (SaleItem $item) => [
+                'id' => $item->id,
+                'name' => $item->size->fullName(),
+                'qty' => $item->quantity,
+                'price' => $item->price,
+                'listPrice' => $item->list_price,
+                'total' => $item->quantity * $item->price,
+            ])->all(),
+            'subtotal' => $sale->subtotal,
+            'discount' => $sale->discount,
+            'total' => $sale->total,
+            'account' => $payment->account,
+            'received' => $payment->received,
+            'change' => $payment->received - $payment->amount,
+        ];
+    }
 
-        if ($seller['canSellWholesale']) {
-            $product['floor']['wholesale'] = $floor($product['wholesale_price']);
-        } else {
-            unset($product['wholesale_price']);
-        }
-
-        if (! $seller['canSeeMargin']) {
-            unset($product['purchase_price']);
-        }
-
-        return $product;
+    /**
+     * Everything on sale, with the lowest prices this seller may agree to.
+     * Costs and wholesale prices they aren't allowed to see are left out.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function catalogue(User $seller): array
+    {
+        return Product::with(['category', 'brand', 'sizes'])
+            ->where('is_active', true)
+            ->whereHas('sizes')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Product $product) => [
+                'id' => $product->id,
+                'code' => $product->code,
+                'name' => $product->name,
+                'category_id' => $product->category_id,
+                'icon' => $product->category->icon,
+                'tone' => $product->category->tone,
+                'brand' => $product->brand->name ?? '',
+                'min_stock' => $product->min_stock,
+                'retail_price' => $product->retail_price,
+                'floor' => ['retail' => $product->floorPrice($seller, $product->retail_price)],
+                ...($seller->hasPermission('pos.wholesale') ? [
+                    'wholesale_price' => $product->wholesale_price,
+                    'floor' => [
+                        'retail' => $product->floorPrice($seller, $product->retail_price),
+                        'wholesale' => $product->floorPrice($seller, $product->wholesale_price),
+                    ],
+                ] : []),
+                ...($seller->hasPermission('pos.margin') ? ['purchase_price' => $product->average_cost] : []),
+                'sizes' => $product->sizes->map(fn (ProductSize $size) => $size->only(['id', 'name', 'barcode', 'stock']))->all(),
+            ])->all();
     }
 }

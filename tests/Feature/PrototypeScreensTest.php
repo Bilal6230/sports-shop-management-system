@@ -27,15 +27,6 @@ class PrototypeScreensTest extends TestCase
         $this->actingAs(User::factory()->role('owner')->create());
     }
 
-    public function test_pos_lists_demo_products(): void
-    {
-        $this->get('/pos')
-            ->assertOk()
-            ->assertSee('Scan barcode or search')
-            ->assertSee('Kashmir Willow Cricket Bat')
-            ->assertSee('Take payment');
-    }
-
     public function test_dashboard_shows_todays_figures(): void
     {
         $this->get('/dashboard')
@@ -69,11 +60,6 @@ class PrototypeScreensTest extends TestCase
 
         $this->assertCount(12, $ids);
         $this->assertSame($ids, array_unique($ids));
-    }
-
-    public function test_pos_hides_inactive_products(): void
-    {
-        $this->get('/pos')->assertOk()->assertDontSee('Badminton Net')->assertSee('Graphite Badminton Racket');
     }
 
     public function test_stock_movements_add_up_to_current_stock(): void

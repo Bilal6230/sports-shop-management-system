@@ -11,7 +11,7 @@
     @endphp
 
     <div
-        x-data="pos(@js(['products' => $products, 'nextInvoice' => $nextInvoice, 'seller' => $seller]))"
+        x-data="pos(@js(['products' => $products, 'accounts' => $accounts, 'seller' => $seller]))"
         x-on:keydown.window="onKey($event)"
         class="flex h-[calc(100dvh-4rem)]"
     >
@@ -68,32 +68,33 @@
             <div class="scrollbar-thin flex-1 overflow-y-auto p-4 pb-28 sm:p-6 lg:pb-6">
                 <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                     @foreach ($products as $p)
-                        <li x-show="matches({{ $p['id'] }})">
+                        <li x-data="{ get p() { return product({{ $p['id'] }}) } }" x-show="matches(p)">
                             <button
                                 type="button"
-                                x-on:click="add(product({{ $p['id'] }}))"
-                                x-bind:disabled="product({{ $p['id'] }}).stock === 0"
-                                x-bind:class="inCart(product({{ $p['id'] }})) ? 'ring-2 ring-brand-500 border-transparent' : 'hover:border-zinc-300 dark:hover:border-zinc-700'"
+                                x-on:click="choose(p)"
+                                x-bind:disabled="stock(p) === 0"
+                                x-bind:class="inCart(p) ? 'ring-2 ring-brand-500 border-transparent' : 'hover:border-zinc-300 dark:hover:border-zinc-700'"
                                 class="group relative flex h-full w-full flex-col rounded-2xl border border-zinc-200/80 bg-white p-3.5 text-left shadow-(--shadow-card) transition hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0 disabled:hover:shadow-(--shadow-card) dark:border-zinc-800 dark:bg-zinc-900"
                             >
                                 <div class="flex items-start justify-between">
                                     <span class="grid size-10 place-items-center rounded-xl {{ $tones[$p['tone']] }}">
                                         <x-icon :name="$p['icon']" class="size-5" />
                                     </span>
-                                    <span x-show="inCart(product({{ $p['id'] }}))" x-cloak x-transition.scale class="tabular grid h-6 min-w-6 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white" x-text="inCart(product({{ $p['id'] }}))"></span>
+                                    <span x-show="inCart(p)" x-cloak x-transition.scale class="tabular grid h-6 min-w-6 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white" x-text="inCart(p)"></span>
                                 </div>
                                 <p class="mt-3 line-clamp-2 text-sm leading-5 font-medium text-zinc-900 dark:text-white">{{ $p['name'] }}</p>
-                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $p['brand'] }} · <span class="tabular">{{ $p['code'] }}</span></p>
+                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $p['brand'] ? $p['brand'].' · ' : '' }}<span class="tabular">{{ $p['code'] }}</span></p>
+                                <p x-show="p.sizes.length > 1" class="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400" x-text="'Sizes ' + p.sizes.filter((size) => size.stock > 0).map((size) => size.name).join(', ')"></p>
                                 <div class="mt-auto flex items-end justify-between gap-2 pt-3">
-                                    <p class="tabular text-base font-semibold whitespace-nowrap text-zinc-950 dark:text-white" x-text="rs(price(product({{ $p['id'] }})))">{{ rs($p['retail_price']) }}</p>
+                                    <p class="tabular text-base font-semibold whitespace-nowrap text-zinc-950 dark:text-white" x-text="rs(price(p))">{{ rs($p['retail_price']) }}</p>
                                     <span
                                         class="tabular text-xs font-medium whitespace-nowrap"
                                         x-bind:class="{
-                                            'text-red-600 dark:text-red-400': product({{ $p['id'] }}).stock === 0,
-                                            'text-amber-600 dark:text-amber-400': product({{ $p['id'] }}).stock > 0 && product({{ $p['id'] }}).stock <= {{ $p['min_stock'] }},
-                                            'text-zinc-500 dark:text-zinc-400': product({{ $p['id'] }}).stock > {{ $p['min_stock'] }},
+                                            'text-red-600 dark:text-red-400': stock(p) === 0,
+                                            'text-amber-600 dark:text-amber-400': stock(p) > 0 && stock(p) <= p.min_stock * p.sizes.length,
+                                            'text-zinc-500 dark:text-zinc-400': stock(p) > p.min_stock * p.sizes.length,
                                         }"
-                                        x-text="product({{ $p['id'] }}).stock === 0 ? 'Sold out' : product({{ $p['id'] }}).stock + ' left'"
+                                        x-text="stock(p) === 0 ? 'Sold out' : stock(p) + ' left'"
                                     ></span>
                                 </div>
                             </button>

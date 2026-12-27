@@ -11,7 +11,8 @@ The client approved the screens, so each module is now moving from dummy data to
 | B1 | Login, staff accounts, roles and permissions, activity log, My account | Live |
 | B2 | Products with sizes, categories, brands, stock and adjustments, barcode labels | Live |
 | B3 | Purchases with bilti (freight), returns to parties, party khata | Live |
-| Next | Shop settings, POS, sales, expenses, cash, reports | Still on dummy data from `app/Demo` |
+| B4 | POS: real products and sizes, saved sales, receipts | Live |
+| Next | Sales history with returns and exchanges, expenses, cash, reports, shop settings | Still on dummy data from `app/Demo` |
 
 ### Screens (Stage A)
 
@@ -71,6 +72,15 @@ The owner adds everyone else in Staff Management.
 - Nothing is deleted: purchases, returns and payments are cancelled. A purchase can only be cancelled while its goods are in stock and nothing in it was bought again, because then the old average cost is still known.
 - Payments remember the account they came from (cash or bank), but account balances only change once Cash Management is live.
 
+## POS and sales
+
+- `Sale::record()` saves a bill, its payment and the stock of each size together. It checks every price and the stock again, because the screen may be out of date.
+- Each line keeps the list price, the agreed price and the average cost of that moment, so the profit of a sale never changes later.
+- Nobody bargains below cost (`Product::floorPrice()`). An item whose cost has risen above its price can still be sold at full price.
+- The POS gives every bill a token. If the same bill is sent twice, for example after a lost connection, the server answers with the sale it already saved.
+- Money received is in `sale_payments`, apart from the sale, so a bill can later be paid in parts (customer udhar khata).
+- Prices and stock on an open POS refresh every 5 minutes and after each sale. Products added meanwhile show after a reload.
+
 ## Staff roles
 
 What each role can do is stored in the database and edited by the owner in Staff Management → Roles. The list of permissions is in `app/Support/Permissions.php`; each one is also a Laravel ability, so use `can:reports.view` on routes and `@can('reports.view')` in views. The owner always has every permission.
@@ -95,6 +105,7 @@ What each role can do is stored in the database and edited by the owner in Staff
 | Enter | Add the scanned barcode or code |
 | F4 | Bill discount |
 | F8 | Take payment, then complete sale |
+| F6 | Show or hide cost and margin |
 | F9 | Switch retail / wholesale prices |
 | Shift + Delete | Clear the cart |
 | Ctrl + K | Command palette: jump to any page or product |

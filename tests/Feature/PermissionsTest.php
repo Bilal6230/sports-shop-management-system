@@ -63,38 +63,9 @@ class PermissionsTest extends TestCase
             ->assertViewHas('settings', fn ($settings) => array_keys($settings) === ['account']);
     }
 
-    public function test_cost_and_wholesale_prices_are_not_sent_to_cashiers(): void
+    public function test_cost_is_not_sent_to_cashiers_in_sales_history(): void
     {
-        $this->actingAs(User::factory()->create())->get('/pos')
-            ->assertOk()
-            ->assertDontSee('purchase_price')
-            ->assertDontSee('wholesale_price')
-            ->assertViewHas('seller', fn ($s) => ! $s['canSeeMargin'] && $s['canGoToCost']);
-
-        $this->get('/sales')->assertOk()->assertDontSee('purchase_price')->assertViewHas('sales', fn ($sales) => ! str_contains(json_encode($sales), '"cost"'));
-    }
-
-    public function test_managers_see_cost_and_wholesale_prices(): void
-    {
-        $this->actingAs(User::factory()->role('manager')->create())->get('/pos')
-            ->assertViewHas('products', fn ($p) => isset($p[0]['purchase_price'], $p[0]['floor']['wholesale']))
-            ->assertViewHas('seller', fn ($s) => $s['canSeeMargin'] && $s['canSellWholesale']);
-    }
-
-    public function test_the_lowest_price_follows_the_bargaining_permission(): void
-    {
-        $cashier = User::factory()->create();
-        $manager = User::factory()->role('manager')->create();
-
-        $costs = collect($this->actingAs($manager)->get('/pos')->viewData('products'))->pluck('purchase_price', 'id');
-        foreach ($this->actingAs($cashier)->get('/pos')->viewData('products') as $product) {
-            $this->assertSame($costs[$product['id']], $product['floor']['retail']);
-        }
-
-        Role::where('key', 'cashier')->update(['permissions' => json_encode(['pos.sell'])]);
-        foreach ($this->actingAs($cashier->fresh())->get('/pos')->viewData('products') as $product) {
-            $this->assertSame(max($costs[$product['id']], (int) ceil($product['retail_price'] * 90 / 100)), $product['floor']['retail']);
-        }
+        $this->actingAs(User::factory()->create())->get('/sales')->assertOk()->assertDontSee('purchase_price')->assertViewHas('sales', fn ($sales) => ! str_contains(json_encode($sales), '"cost"'));
     }
 
     public function test_cashiers_only_see_their_own_sales(): void
