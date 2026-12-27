@@ -1,31 +1,31 @@
 /**
  * POS / New Sale screen state.
  *
- * Stage A: everything runs in the browser on dummy products, and completing a
- * sale only simulates saving. In Stage B the `complete()` call posts to the
- * server, which saves the sale, stock and cash in one database transaction.
+ * The cart has one line for each size, because that's how stock is counted.
+ * The server checks every price and the stock again when it saves the sale.
  */
-import { printPage } from './helpers';
-
-const PAYMENT_METHODS = [
-    { id: 'cash', label: 'Cash', icon: 'banknote' },
-    { id: 'bank', label: 'Bank / Card', icon: 'landmark' },
-    { id: 'jazzcash', label: 'JazzCash', icon: 'smartphone' },
-    { id: 'easypaisa', label: 'Easypaisa', icon: 'smartphone' },
-];
+import { longDate, matchesWords, printPage, send } from './helpers';
 
 const MARGIN_KEY = 'ssms.pos.margin';
+
+// Other counters sell too, so prices and stock are fetched again this often.
+// It also keeps a POS that is left open signed in.
+const REFRESH_EVERY = 5 * 60 * 1000;
+
+// Names one bill, so the server saves it once however often it's sent.
+// Not crypto.randomUUID(), which is missing on a plain http:// address.
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /**
  * Bargaining rules. Nobody can sell below cost. Staff with the
  * "Bargain down to cost price" permission can go all the way to cost; others
  * stop at the cashier discount limit (Settings → Sales rules).
  */
-export default function pos({ products, nextInvoice, seller }) {
+export default function pos({ products, accounts, seller }) {
     return {
         products,
         seller,
-        methods: PAYMENT_METHODS,
+        accounts,
         maxDiscountPercent: seller.maxDiscountPercent,
 
         // Cost and margin are hidden until switched on, because customers can see the screen.
@@ -46,15 +46,19 @@ export default function pos({ products, nextInvoice, seller }) {
         discountInput: '',
         discount: { type: 'percent', value: 0 },
 
+        // The product whose size is being chosen.
+        sizing: null,
+
         payOpen: false,
-        method: 'cash',
+        account: 'Cash',
         received: '',
         processing: false,
+        payError: null,
+        token: null,
 
         clearOpen: false,
         doneOpen: false,
         lastSale: null,
-        invoiceNo: nextInvoice,
         printSize: '80mm',
 
         init() {
@@ -62,7 +66,7 @@ export default function pos({ products, nextInvoice, seller }) {
             const code = new URLSearchParams(window.location.search).get('search');
             const product = code && this.products.find((p) => p.code === code);
             if (product) {
-                this.add(product);
+                this.choose(product);
                 window.history.replaceState({}, '', window.location.pathname);
             }
             this.showMargin = seller.canSeeMargin && localStorage.getItem(MARGIN_KEY) === '1';
@@ -73,26 +77,32 @@ export default function pos({ products, nextInvoice, seller }) {
                 for (const line of this.cart) line.bargained = null;
                 this.toast('Bargained prices were reset for the new price list.', 'warning');
             });
+            setInterval(() => !this.anyModal && this.refresh(), REFRESH_EVERY);
             this.$nextTick(() => this.$refs.search?.focus());
         },
 
         // ---- Catalogue -------------------------------------------------
 
         get filtered() {
-            const q = this.query.trim().toLowerCase();
-            return this.products.filter((p) => {
-                if (this.category !== 'all' && p.category_id !== this.category) return false;
-                if (!q) return true;
-                return p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q) || p.barcode.includes(q) || p.brand.toLowerCase().includes(q);
-            });
+            return this.products.filter((p) => this.matches(p));
         },
 
-        matches(id) {
-            return this.filtered.some((p) => p.id === id);
+        // A product is found by any of its sizes: "running 42" or a barcode.
+        matches(product) {
+            if (product.gone || (this.category !== 'all' && product.category_id !== this.category)) return false;
+            return !this.query.trim() || product.sizes.some((size) => this.sizeMatches(product, size));
+        },
+
+        sizeMatches(product, size) {
+            return matchesWords(this.query, `${product.name} ${product.code} ${product.brand} ${size.name}`, size.barcode);
         },
 
         product(id) {
             return this.products.find((p) => p.id === id);
+        },
+
+        stock(product) {
+            return product.sizes.reduce((sum, size) => sum + size.stock, 0);
         },
 
         price(product) {
@@ -100,48 +110,121 @@ export default function pos({ products, nextInvoice, seller }) {
         },
 
         inCart(product) {
-            return this.cart.find((line) => line.id === product.id)?.qty ?? 0;
+            return this.cart.reduce((sum, line) => sum + (line.product.id === product.id ? line.qty : 0), 0);
         },
 
-        // Enter in the search box: an exact barcode or code adds the item
-        // straight to the cart (how a scanner behaves); otherwise the single
-        // remaining match is added.
+        sizeInCart(size) {
+            return this.cart.find((line) => line.id === size.id)?.qty ?? 0;
+        },
+
+        // Enter in the search box: a scanned barcode adds exactly that size.
+        // Anything else is added when only one size matches, and asks for the
+        // size when only one product does.
         submitSearch() {
             const q = this.query.trim().toLowerCase();
             if (!q) return;
-            const exact = this.products.find((p) => p.barcode === q || p.code.toLowerCase() === q);
-            const target = exact ?? (this.filtered.length === 1 ? this.filtered[0] : null);
-            if (target) {
-                this.add(target);
-                this.query = '';
-            } else {
-                this.toast(`No single match for “${this.query}”. Pick the item from the list.`, 'warning');
+            const products = this.products.filter((p) => !p.gone);
+            for (const product of products) {
+                const size = product.sizes.find((s) => s.barcode.toLowerCase() === q);
+                if (size) {
+                    this.pick(product, size);
+                    this.query = '';
+                    return;
+                }
             }
+
+            const target = products.find((p) => p.code.toLowerCase() === q) ?? (this.filtered.length === 1 ? this.filtered[0] : null);
+            if (!target) {
+                this.toast(`No single match for “${this.query}”. Pick the item from the list.`, 'warning');
+                return;
+            }
+            const sizes = target.sizes.filter((size) => this.sizeMatches(target, size));
+            sizes.length === 1 ? this.pick(target, sizes[0]) : this.choose(target);
+            this.query = '';
+        },
+
+        /** Take fresh prices and stock, and bring the bill in line with them. */
+        async refresh() {
+            const { data } = await send('GET', '/pos/products');
+            if (data) this.update(data.products);
+        },
+
+        // Updates the products in place, because the tiles and the cart lines point at them.
+        update(fresh) {
+            const byId = new Map(fresh.map((p) => [p.id, p]));
+            for (const product of this.products) {
+                const next = byId.get(product.id);
+                product.gone = !next;
+                if (!next) continue;
+                const sizes = next.sizes.map((size) => {
+                    const known = product.sizes.find((s) => s.id === size.id);
+                    return known ? Object.assign(known, size) : size;
+                });
+                Object.assign(product, next, { sizes });
+            }
+            this.checkCart();
+        },
+
+        checkCart() {
+            for (const line of [...this.cart]) {
+                const sold = !line.product.gone && line.product.sizes.some((size) => size.id === line.id);
+                if (!sold || line.size.stock === 0) {
+                    this.remove(line);
+                    this.toast(`${line.name} was removed from the bill, because it’s ${sold ? 'sold out' : 'no longer on sale'}.`, 'warning');
+                    continue;
+                }
+                if (line.qty > line.size.stock) this.setQty(line, line.qty);
+                if (line.bargained !== null && (line.bargained >= this.price(line.product) || line.bargained < this.floorPrice(line))) {
+                    line.bargained = null;
+                    this.toast(`The price of ${line.product.name} changed, so its bargained price was removed.`, 'warning');
+                }
+            }
+            this.checkDiscount();
+        },
+
+        // A bill discount given earlier may now go below cost; drop it so the total stays safe.
+        checkDiscount() {
+            if (!this.discountAmount || this.discountAmount <= this.billRoom) return;
+            this.discount = { type: 'percent', value: 0 };
+            this.toast('Bill discount removed, because now it would go below the lowest price.', 'warning');
         },
 
         // ---- Cart ------------------------------------------------------
 
-        add(product) {
-            if (product.stock === 0) {
-                this.toast(`${product.name} is out of stock.`, 'error');
+        // Tapping a product adds it, or first asks which size.
+        choose(product) {
+            if (product.sizes.length === 1) return this.pick(product, product.sizes[0]);
+            this.sizing = product;
+        },
+
+        pick(product, size) {
+            this.add(product, size);
+            this.sizing = null;
+        },
+
+        add(product, size) {
+            const name = product.name + (size.name ? `, size ${size.name}` : '');
+            if (size.stock === 0) {
+                this.toast(`${name} is out of stock.`, 'error');
                 return;
             }
-            const line = this.cart.find((l) => l.id === product.id);
+            if (!this.cart.length) this.token = newToken();
+            const line = this.cart.find((l) => l.id === size.id);
             if (line) {
                 this.setQty(line, line.qty + 1);
             } else {
-                this.cart.unshift({ id: product.id, name: product.name, code: product.code, stock: product.stock, qty: 1, product, bargained: null });
+                this.cart.unshift({ id: size.id, name, code: product.code, qty: 1, product, size, bargained: null });
             }
-            this.flash = product.id;
+            this.flash = size.id;
             setTimeout(() => (this.flash = null), 450);
         },
 
         setQty(line, qty) {
             qty = Math.floor(Number(qty) || 0);
             if (qty <= 0) return this.remove(line);
-            if (qty > line.stock) {
-                this.toast(`Only ${line.stock} in stock for ${line.name}.`, 'warning');
-                qty = line.stock;
+            if (qty > line.size.stock) {
+                this.toast(`Only ${line.size.stock} in stock for ${line.name}.`, 'warning');
+                qty = line.size.stock;
             }
             line.qty = qty;
         },
@@ -232,8 +315,8 @@ export default function pos({ products, nextInvoice, seller }) {
             const list = this.price(line.product);
             if (price <= 0) return 'Enter the price per item.';
             if (price > list) return `That's above the ${this.priceMode} price of ${this.rs(list)}.`;
-            if (price < this.cost(line) && this.seller.canSeeMargin) return `That's below the cost of ${this.rs(this.cost(line))}. You'd lose ${this.rs(this.cost(line) - price)} on each.`;
             if (price < this.floorPrice(line)) {
+                if (this.seller.canSeeMargin && price < this.cost(line)) return `That's below the cost of ${this.rs(this.cost(line))}. You'd lose ${this.rs(this.cost(line) - price)} on each.`;
                 const limit = Math.ceil((list * (100 - this.maxDiscountPercent)) / 100);
                 return this.seller.canGoToCost || this.floorPrice(line) > limit
                     ? `The lowest price for this item is ${this.rs(this.floorPrice(line))}.`
@@ -253,14 +336,9 @@ export default function pos({ products, nextInvoice, seller }) {
             const line = this.bargainLine;
             const list = this.price(line.product);
             line.bargained = this.bargainPrice === list ? null : this.bargainPrice;
-            // A bill discount taken earlier may now go below cost; drop it so the total stays safe.
-            if (this.discountAmount > this.billRoom) {
-                this.discount = { type: 'percent', value: 0 };
-                this.toast('Bill discount removed, because with this price it would go below cost.', 'warning');
-            }
+            this.checkDiscount();
             this.bargainLine = null;
         },
-
 
         get itemCount() {
             return this.cart.reduce((sum, l) => sum + l.qty, 0);
@@ -325,8 +403,9 @@ export default function pos({ products, nextInvoice, seller }) {
                 this.toast('Add at least one product to take payment.', 'warning');
                 return;
             }
-            this.method = 'cash';
+            this.account = 'Cash';
             this.received = '';
+            this.payError = null;
             this.cartOpen = false;
             this.payOpen = true;
             this.$nextTick(() => this.$refs.received?.focus());
@@ -343,7 +422,7 @@ export default function pos({ products, nextInvoice, seller }) {
         },
 
         get receivedAmount() {
-            return this.method === 'cash' ? Number(this.received) || 0 : this.total;
+            return this.account === 'Cash' ? Math.floor(Number(this.received) || 0) : this.total;
         },
 
         get change() {
@@ -354,35 +433,37 @@ export default function pos({ products, nextInvoice, seller }) {
             return this.cart.length > 0 && this.receivedAmount >= this.total && !this.processing;
         },
 
-        // `processing` blocks a second click or Enter, which is how the
-        // prototype shows the planned duplicate-sale protection.
-        complete() {
+        // `processing` blocks a second click or Enter. If the answer gets lost on
+        // the way back, sending the bill again returns the sale already saved.
+        async complete() {
             if (!this.canComplete) return;
             this.processing = true;
-            setTimeout(() => {
-                const method = this.methods.find((m) => m.id === this.method);
-                this.lastSale = {
-                    invoice: this.invoiceNo,
-                    date: new Date().toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' }),
-                    priceMode: this.priceMode,
-                    lines: this.cart.map((l) => ({ name: l.name, code: l.code, qty: l.qty, price: this.unitPrice(l), listPrice: this.price(l.product), total: this.lineTotal(l) })),
-                    itemCount: this.itemCount,
-                    subtotal: this.subtotal,
-                    discount: this.discountAmount,
-                    total: this.total,
-                    method: method.label,
-                    received: this.receivedAmount,
-                    change: this.change,
-                };
-                // Reflect the stock deduction in the catalogue.
-                for (const line of this.cart) line.product.stock -= line.qty;
-                this.invoiceNo = 'INV-' + String(Number(this.invoiceNo.slice(4)) + 1).padStart(5, '0');
-                this.cart = [];
-                this.discount = { type: 'percent', value: 0 };
-                this.processing = false;
+            this.payError = null;
+            const { data, message } = await send('POST', '/pos/sales', {
+                token: this.token,
+                price_list: this.priceMode,
+                items: this.cart.map((l) => ({ size_id: l.id, quantity: l.qty, list_price: this.price(l.product), price: this.unitPrice(l) })),
+                discount: this.discountAmount,
+                account: this.account,
+                received: this.account === 'Cash' ? this.receivedAmount : null,
+            });
+
+            if (data) {
+                this.lastSale = data.sale;
+                this.clearCart();
+                this.update(data.products);
                 this.payOpen = false;
                 this.doneOpen = true;
-            }, 650);
+            } else {
+                // Most often the stock or a price changed, so show the bill as it is now.
+                this.payError = message;
+                await this.refresh();
+                if (!this.cart.length) {
+                    this.payOpen = false;
+                    this.toast(message, 'error');
+                }
+            }
+            this.processing = false;
         },
 
         newSale() {
@@ -398,7 +479,7 @@ export default function pos({ products, nextInvoice, seller }) {
         // ---- Keyboard --------------------------------------------------
 
         get anyModal() {
-            return this.discountOpen || this.payOpen || this.clearOpen || this.doneOpen || !!this.bargainLine;
+            return this.discountOpen || this.payOpen || this.clearOpen || this.doneOpen || !!this.bargainLine || !!this.sizing;
         },
 
         onKey(event) {
@@ -424,6 +505,8 @@ export default function pos({ products, nextInvoice, seller }) {
         },
 
         // ---- Helpers ---------------------------------------------------
+
+        longDate,
 
         rs(amount) {
             return 'Rs. ' + Math.round(amount).toLocaleString('en-PK');

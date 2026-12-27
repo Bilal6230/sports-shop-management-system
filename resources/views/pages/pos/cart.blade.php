@@ -2,8 +2,8 @@
 <div class="flex h-full flex-col">
     <div class="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
         <div>
-            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">New sale</p>
-            <p class="tabular text-base font-semibold text-zinc-950 dark:text-white" x-text="invoiceNo"></p>
+            <p class="text-base font-semibold text-zinc-950 dark:text-white">New sale</p>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400" x-text="priceMode === 'wholesale' ? 'Wholesale prices' : 'Retail prices'"></p>
         </div>
         <div class="flex items-center gap-2">
             <template x-if="seller.canSeeMargin">

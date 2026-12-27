@@ -3,9 +3,9 @@
         ->flatMap(fn ($items, $group) => collect($items)->filter(fn ($item) => $item['permission'] === null || auth()->user()->can($item['permission']))->map(fn ($item) => [
             'label' => $item['label'], 'group' => 'Pages', 'icon' => $item['icon'], 'url' => route($item['route']), 'keywords' => $group,
         ]))
-        ->concat(collect(auth()->user()->can('pos.sell') ? \App\Demo\DemoProducts::all() : [])->where('is_active', true)->map(fn ($p) => [
-            'label' => $p['name'], 'group' => 'Products', 'icon' => 'package', 'url' => route('pos', ['search' => $p['code']]),
-            'keywords' => "{$p['code']} {$p['barcode']} {$p['brand']} {$p['category']}", 'meta' => rs($p['retail_price']),
+        ->concat((auth()->user()->can('pos.sell') ? \App\Models\Product::with(['category', 'brand', 'sizes'])->where('is_active', true)->whereHas('sizes')->orderBy('id')->get() : collect())->map(fn ($p) => [
+            'label' => $p->name, 'group' => 'Products', 'icon' => 'package', 'url' => route('pos', ['search' => $p->code]),
+            'keywords' => "{$p->code} {$p->sizes->pluck('barcode')->join(' ')} {$p->brand?->name} {$p->category->name}", 'meta' => rs($p->retail_price),
         ]))
         ->values();
 @endphp

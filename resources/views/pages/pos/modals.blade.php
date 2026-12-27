@@ -1,3 +1,19 @@
+{{-- Which size, for a product that comes in several --}}
+<x-ui.modal show="sizing" title="Choose the size" title-text="sizing ? sizing.name : ''" description="Choose the size." width="max-w-md">
+    <template x-if="sizing">
+        <div class="grid grid-cols-3 gap-2 p-6 sm:grid-cols-4">
+            <template x-for="size in sizing.sizes" :key="size.id">
+                <button type="button" x-on:click="pick(sizing, size)" x-bind:disabled="size.stock === 0"
+                    x-bind:class="sizeInCart(size) ? 'border-brand-500 ring-1 ring-brand-500' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600'"
+                    class="flex h-20 flex-col items-center justify-center rounded-xl border transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-45 dark:hover:bg-zinc-800">
+                    <span class="max-w-full truncate px-1 text-lg font-semibold text-zinc-950 dark:text-white" x-text="size.name || 'No size'"></span>
+                    <span class="tabular text-xs" x-bind:class="size.stock === 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400'" x-text="size.stock === 0 ? 'Sold out' : size.stock + ' left' + (sizeInCart(size) ? ' · ' + sizeInCart(size) + ' in cart' : '')"></span>
+                </button>
+            </template>
+        </div>
+    </template>
+</x-ui.modal>
+
 {{-- Bargain one line's price --}}
 <x-ui.modal show="bargainLine" title="Bargain price" width="max-w-md">
     <template x-if="bargainLine">
@@ -104,20 +120,17 @@
         <fieldset class="mt-5">
             <legend class="text-sm font-medium text-zinc-700 dark:text-zinc-300">Payment method</legend>
             <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <template x-for="m in methods" :key="m.id">
-                    <button type="button" x-on:click="method = m.id; $nextTick(() => method === 'cash' && $refs.received?.focus())"
-                        x-bind:class="method === m.id ? 'border-brand-500 bg-brand-50 text-brand-800 ring-1 ring-brand-500 dark:bg-brand-500/10 dark:text-brand-200' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800'"
+                @foreach (['Cash' => 'banknote', 'Bank' => 'landmark', 'JazzCash' => 'smartphone', 'Easypaisa' => 'smartphone'] as $name => $icon)
+                    <button type="button" x-show="accounts.includes('{{ $name }}')" x-on:click="account = '{{ $name }}'; $nextTick(() => account === 'Cash' && $refs.received?.focus())" x-bind:aria-pressed="account === '{{ $name }}'"
+                        x-bind:class="account === '{{ $name }}' ? 'border-brand-500 bg-brand-50 text-brand-800 ring-1 ring-brand-500 dark:bg-brand-500/10 dark:text-brand-200' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800'"
                         class="flex h-16 flex-col items-center justify-center gap-1 rounded-xl border text-sm font-medium transition">
-                        <span x-show="m.icon === 'banknote'"><x-icon name="banknote" class="size-5" /></span>
-                        <span x-show="m.icon === 'landmark'"><x-icon name="landmark" class="size-5" /></span>
-                        <span x-show="m.icon === 'smartphone'"><x-icon name="smartphone" class="size-5" /></span>
-                        <span x-text="m.label"></span>
+                        <x-icon :name="$icon" class="size-5" /> {{ $name }}
                     </button>
-                </template>
+                @endforeach
             </div>
         </fieldset>
 
-        <div x-show="method === 'cash'" class="mt-5">
+        <div x-show="account === 'Cash'" class="mt-5">
             <label for="received" class="text-sm font-medium text-zinc-700 dark:text-zinc-300">Cash received</label>
             <input id="received" x-ref="received" type="number" min="0" x-model="received" class="field tabular mt-1.5 h-14 text-2xl font-semibold" placeholder="0">
             <div class="mt-2 flex flex-wrap gap-2">
@@ -127,7 +140,7 @@
             </div>
         </div>
 
-        <p x-show="method !== 'cash'" class="mt-5 flex items-center gap-2 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:bg-sky-500/10 dark:text-sky-200">
+        <p x-show="account !== 'Cash'" class="mt-5 flex items-center gap-2 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:bg-sky-500/10 dark:text-sky-200">
             <x-icon name="info" /> Confirm the transfer of the full amount before completing the sale.
         </p>
 
@@ -135,6 +148,10 @@
             <span class="text-sm font-medium text-zinc-600 dark:text-zinc-400" x-text="received !== '' && receivedAmount < total ? 'Still due' : 'Change to return'"></span>
             <span class="tabular text-2xl font-semibold" x-bind:class="received !== '' && receivedAmount < total ? 'text-red-600 dark:text-red-400' : 'text-brand-700 dark:text-brand-400'" x-text="received !== '' && receivedAmount < total ? rs(total - receivedAmount) : rs(change)"></span>
         </div>
+
+        <p x-show="payError" x-cloak role="alert" class="mt-5 flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-200">
+            <x-icon name="circle-alert" class="mt-0.5 shrink-0" /> <span x-text="payError"></span>
+        </p>
 
         <div class="mt-6 flex gap-2">
             <x-ui.button variant="secondary" size="lg" x-on:click="payOpen = false">Back</x-ui.button>
@@ -167,12 +184,12 @@
             <div class="mx-auto grid size-16 place-items-center rounded-full bg-brand-50 text-brand-600 ring-8 ring-brand-50/50 dark:bg-brand-500/10 dark:text-brand-400 dark:ring-brand-500/5">
                 <x-icon name="circle-check" class="size-8" />
             </div>
-            <p class="mt-4 text-sm text-zinc-500 dark:text-zinc-400"><span x-text="lastSale.invoice"></span> · <span x-text="lastSale.method"></span></p>
+            <p class="mt-4 text-sm text-zinc-500 dark:text-zinc-400"><span x-text="lastSale.invoice"></span> · <span x-text="lastSale.account"></span></p>
             <p class="tabular mt-1 text-3xl font-semibold tracking-tight" x-text="rs(lastSale.total)"></p>
             <p x-show="lastSale.change" class="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
                 <x-icon name="hand-coins" /> Give change: <span class="tabular" x-text="rs(lastSale.change)"></span>
             </p>
-            <p class="mt-4 text-xs text-zinc-500">Stock and cash balance updated.</p>
+            <p class="mt-4 text-xs text-zinc-500">The sale is saved and the stock is updated.</p>
 
             <div class="mt-6 grid grid-cols-2 gap-2">
                 <x-ui.button variant="secondary" icon="printer" x-on:click="print('80mm')">Receipt (80 mm)</x-ui.button>
@@ -195,13 +212,13 @@
             </div>
             <div class="my-2 border-t border-dashed border-black"></div>
             <div class="flex justify-between"><span>Invoice</span><span x-text="lastSale.invoice"></span></div>
-            <div class="flex justify-between"><span>Date</span><span x-text="lastSale.date"></span></div>
-            <div class="flex justify-between"><span>Cashier</span><span>Shop Owner</span></div>
+            <div class="flex justify-between"><span>Date</span><span x-text="longDate(lastSale.date)"></span></div>
+            <div class="flex justify-between"><span>Cashier</span><span x-text="lastSale.cashier"></span></div>
             <div class="my-2 border-t border-dashed border-black"></div>
             <table class="w-full">
                 <thead><tr class="text-left"><th class="font-semibold">Item</th><th class="text-right font-semibold">Qty</th><th class="text-right font-semibold">Amount</th></tr></thead>
                 <tbody>
-                    <template x-for="line in lastSale.lines" :key="line.code">
+                    <template x-for="line in lastSale.lines" :key="line.id">
                         <tr class="align-top"><td class="py-0.5 pr-1"><span x-text="line.name"></span><br><span class="text-[0.9em]" x-text="rs(line.price)"></span><span x-show="line.price < line.listPrice" class="text-[0.9em]" x-text="' (was ' + rs(line.listPrice) + ')'"></span></td><td class="text-right" x-text="line.qty"></td><td class="text-right" x-text="rs(line.total)"></td></tr>
                     </template>
                 </tbody>
@@ -210,8 +227,8 @@
             <div class="flex justify-between"><span>Subtotal</span><span x-text="rs(lastSale.subtotal)"></span></div>
             <div class="flex justify-between" x-show="lastSale.discount"><span>Discount</span><span x-text="'− ' + rs(lastSale.discount)"></span></div>
             <div class="flex justify-between text-[1.25em] font-bold"><span>Total</span><span x-text="rs(lastSale.total)"></span></div>
-            <div class="flex justify-between"><span x-text="lastSale.method"></span><span x-text="rs(lastSale.received)"></span></div>
-            <div class="flex justify-between"><span>Change</span><span x-text="rs(lastSale.change)"></span></div>
+            <div class="flex justify-between"><span x-text="lastSale.account"></span><span x-text="rs(lastSale.received)"></span></div>
+            <div class="flex justify-between" x-show="lastSale.account === 'Cash'"><span>Change</span><span x-text="rs(lastSale.change)"></span></div>
             <div class="my-2 border-t border-dashed border-black"></div>
             <p class="text-center">{{ config('shop.invoice_footer') }}</p>
         </div>
