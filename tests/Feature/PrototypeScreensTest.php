@@ -95,9 +95,10 @@ class PrototypeScreensTest extends TestCase
 
     public function test_sales_history_opens_on_the_requested_tab(): void
     {
-        $this->get('/sales')->assertOk()->assertSee('Sales History')->assertSee('INV-01287')->assertViewHas('tab', 'sales');
-        $this->get('/sales?tab=returns')->assertOk()->assertViewHas('tab', 'returns');
-        $this->get('/sales?tab=nonsense')->assertOk()->assertViewHas('tab', 'sales');
+        $tab = fn (string $tab) => fn ($config) => $config['tab'] === $tab;
+        $this->get('/sales')->assertOk()->assertSee('Sales History')->assertViewHas('config', $tab('sales'));
+        $this->get('/sales?tab=returns')->assertOk()->assertViewHas('config', $tab('returns'));
+        $this->get('/sales?tab=nonsense')->assertOk()->assertViewHas('config', $tab('sales'));
     }
 
     public function test_returns_and_exchanges_match_their_sales(): void

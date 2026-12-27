@@ -4,17 +4,13 @@
  * The cart has one line for each size, because that's how stock is counted.
  * The server checks every price and the stock again when it saves the sale.
  */
-import { longDate, matchesWords, printPage, send } from './helpers';
+import { longDate, matchesWords, newToken, printPage, send } from './helpers';
 
 const MARGIN_KEY = 'ssms.pos.margin';
 
 // Other counters sell too, so prices and stock are fetched again this often.
 // It also keeps a POS that is left open signed in.
 const REFRESH_EVERY = 5 * 60 * 1000;
-
-// Names one bill, so the server saves it once however often it's sent.
-// Not crypto.randomUUID(), which is missing on a plain http:// address.
-const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /**
  * Bargaining rules. Nobody can sell below cost. Staff with the

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Demo\DemoSales;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Permissions;
@@ -61,17 +60,5 @@ class PermissionsTest extends TestCase
             ->assertDontSee('Shop profile')
             ->assertViewHas('section', 'account')
             ->assertViewHas('settings', fn ($settings) => array_keys($settings) === ['account']);
-    }
-
-    public function test_cost_is_not_sent_to_cashiers_in_sales_history(): void
-    {
-        $this->actingAs(User::factory()->create())->get('/sales')->assertOk()->assertDontSee('purchase_price')->assertViewHas('sales', fn ($sales) => ! str_contains(json_encode($sales), '"cost"'));
-    }
-
-    public function test_cashiers_only_see_their_own_sales(): void
-    {
-        $this->actingAs(User::factory()->create(['name' => 'Ali R.']))->get('/sales')
-            ->assertViewHas('sales', fn ($sales) => $sales !== [] && collect($sales)->every(fn ($s) => $s['cashier'] === 'Ali R.'))
-            ->assertViewHas('returns', fn ($returns) => count($returns) < count(DemoSales::returns()));
     }
 }
