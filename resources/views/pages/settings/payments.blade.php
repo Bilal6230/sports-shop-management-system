@@ -26,6 +26,6 @@
     @endforeach
     <p class="flex items-start gap-2 px-6 py-4 text-xs text-zinc-500 dark:text-zinc-400">
         <x-icon name="info" class="mt-px size-3.5 shrink-0 text-zinc-400" />
-        <span>Starting balances were set when the shop started using the system and can't be changed here. <span class="tabular" x-text="enabledAccounts"></span> of {{ count($settings['payments']) }} accounts are on.</span>
+        <span>Starting balances are set on the Cash Management page. <span class="tabular" x-text="enabledAccounts"></span> of {{ count($settings['payments']) }} accounts are on.</span>
     </p>
 </x-settings.card>

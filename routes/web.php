@@ -5,6 +5,7 @@ use App\Http\Controllers\BrandController;
 use App\Http\Controllers\CashController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LoginController;
@@ -19,8 +20,8 @@ use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 /*
- | Dashboard, expenses, cash, reports and the shop's settings still run on dummy
- | data from app/Demo, but are already limited to the roles that may open them.
+ | Dashboard, reports and the shop's settings still run on dummy data from
+ | app/Demo, but are already limited to the roles that may open them.
  | Everything else is live.
  */
 
@@ -58,8 +59,30 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
                 Route::post('/sales/{sale}/returns', 'storeReturn')->whereNumber('sale')->name('sales.returns.store');
             });
         });
-        Route::get('/expenses', ExpenseController::class)->middleware('can:expenses.manage')->name('expenses');
-        Route::get('/cash', CashController::class)->middleware('can:cash.view')->name('cash');
+        Route::middleware('can:expenses.manage')->group(function () {
+            Route::controller(ExpenseController::class)->group(function () {
+                Route::get('/expenses', 'index')->name('expenses');
+                Route::get('/expenses/list', 'list')->name('expenses.list');
+                Route::get('/expenses/export', 'export')->name('expenses.export');
+                Route::post('/expenses', 'store')->name('expenses.store');
+                Route::put('/expenses/{expense}', 'update')->name('expenses.update');
+                Route::delete('/expenses/{expense}', 'destroy')->name('expenses.destroy');
+            });
+            Route::apiResource('expense-categories', ExpenseCategoryController::class)->only(['store', 'update', 'destroy'])->parameters(['expense-categories' => 'category']);
+        });
+
+        Route::middleware('can:cash.view')->controller(CashController::class)->group(function () {
+            Route::get('/cash', 'index')->name('cash');
+            Route::get('/cash/list', 'list')->name('cash.list');
+            Route::get('/cash/export', 'export')->name('cash.export');
+
+            Route::middleware('can:cash.manage')->group(function () {
+                Route::post('/cash/transfers', 'transfer')->name('cash.transfer');
+                Route::put('/cash/transfers/{transfer}/cancel', 'cancelTransfer')->name('cash.transfer.cancel');
+                Route::put('/cash/opening', 'updateOpening')->name('cash.opening');
+            });
+        });
+
         Route::get('/reports', ReportController::class)->middleware('can:reports.view')->name('reports');
 
         Route::middleware('can:products.manage')->group(function () {

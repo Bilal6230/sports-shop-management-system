@@ -1,13 +1,10 @@
 /**
  * Expenses page: expense history, add/edit and expense categories.
  *
- * Stage A: runs in the browser on dummy data. In Stage B saving posts to the
- * server, which records the expense and takes the money out of the chosen
- * account in one transaction.
+ * The server searches and pages the list. An expense leaves the account it was
+ * paid from as soon as it's saved, and comes back when it's deleted.
  */
-import { rs, when, longDate, downloadCsv } from './helpers';
-
-const PAGE_SIZE = 12;
+import { rs, dayLabel, today, send, newToken } from './helpers';
 
 const TONES = {
     emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
@@ -18,123 +15,72 @@ const TONES = {
     zinc: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
 };
 
-const ACCOUNTS = ['Cash', 'Bank', 'JazzCash', 'Easypaisa'];
-
-const localDate = (d = new Date()) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-
-// Month offset from the current month: 0 = this month, 1 = last month.
-const monthsAgo = (iso) => {
-    const d = new Date(iso);
-    const now = new Date();
-    return (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth();
-};
-
-export default function expensesPage({ expenses, categories, balances, tab }) {
+export default function expensesPage({ tab, categories }) {
     return {
         tab,
-        expenses,
         categories,
-        balances,
-        accounts: ACCOUNTS,
+        balances: null, // Only for staff who may see them.
+
+        rows: [],
+        total: 0,
+        pages: 1,
+        sum: 0,
+        by_category: {},
+        summary: { this_month: 0, month_count: 0, last_month: 0, last_to_date: 0, today: 0, today_count: 0 },
+        page: 1,
+        request: 0,
         loading: true,
 
         search: '',
         filterCategory: '',
         filterAccount: '',
         month: '0',
-        page: 1,
 
         formOpen: false,
         form: null,
         touched: false,
+        saving: false,
+        serverError: null,
         deleteTarget: null,
         catOpen: false,
-        catForm: { id: null, name: '', icon: 'tag', tone: 'zinc' },
+        catForm: { id: null, name: '', icon: 'tag' },
         catDelete: null,
 
         init() {
-            setTimeout(() => (this.loading = false), 450);
             this.$watch('tab', (value) => {
                 const url = new URL(window.location);
                 value === 'expenses' ? url.searchParams.delete('tab') : url.searchParams.set('tab', value);
                 window.history.replaceState({}, '', url);
             });
-            for (const key of ['search', 'filterCategory', 'filterAccount', 'month']) this.$watch(key, () => (this.page = 1));
-        },
-
-        // ---- Summary ----------------------------------------------------
-
-        inMonth(offset) {
-            return this.expenses.filter((e) => monthsAgo(e.created_at) === offset);
-        },
-
-        sum(list) {
-            return list.reduce((s, e) => s + Number(e.amount), 0);
-        },
-
-        get summary() {
-            const now = new Date();
-            const day = now.getDate();
-            const thisMonth = this.sum(this.inMonth(0));
-            // Compare with the same days of last month, so early-month figures aren't misleading.
-            const lastToDate = this.sum(this.inMonth(1).filter((e) => new Date(e.created_at).getDate() <= day));
-            const today = this.expenses.filter((e) => localDate(new Date(e.created_at)) === localDate());
-            return {
-                thisMonth,
-                lastMonth: this.sum(this.inMonth(1)),
-                change: lastToDate ? ((thisMonth - lastToDate) / lastToDate) * 100 : null,
-                today: this.sum(today),
-                todayCount: today.length,
-                monthCount: this.inMonth(0).length,
-            };
-        },
-
-        // Spending by category for the selected month, largest first.
-        get byCategory() {
-            const list = this.month === 'all' ? this.expenses : this.inMonth(Number(this.month));
-            const total = this.sum(list) || 1;
-            return this.categories
-                .map((c) => {
-                    const amount = this.sum(list.filter((e) => e.category_id === c.id));
-                    return { ...c, amount, share: (amount / total) * 100 };
-                })
-                .filter((c) => c.amount > 0)
-                .sort((a, b) => b.amount - a.amount);
-        },
-
-        monthLabel(offset) {
-            const d = new Date();
-            d.setDate(1);
-            d.setMonth(d.getMonth() - offset);
-            return d.toLocaleDateString('en-PK', { month: 'long', year: 'numeric' });
+            for (const key of ['search', 'filterCategory', 'filterAccount', 'month']) this.$watch(key, () => this.go(1));
+            this.load();
         },
 
         // ---- History ----------------------------------------------------
 
-        get filtered() {
-            const q = this.search.trim().toLowerCase();
-            return this.expenses.filter((e) => {
-                if (this.month !== 'all' && monthsAgo(e.created_at) !== Number(this.month)) return false;
-                if (this.filterCategory && e.category_id !== Number(this.filterCategory)) return false;
-                if (this.filterAccount && e.paid_from !== this.filterAccount) return false;
-                if (!q) return true;
-                return [e.description, e.reference, e.note, this.category(e.category_id)?.name].some((v) => v && v.toLowerCase().includes(q));
-            });
+        go(page) {
+            this.page = page;
+            this.load();
         },
 
-        get rows() {
-            return this.filtered.slice((this.page - 1) * PAGE_SIZE, this.page * PAGE_SIZE);
+        get filters() {
+            return { search: this.search.trim(), category: this.filterCategory, account: this.filterAccount, month: this.month };
         },
 
-        get pageCount() {
-            return Math.max(1, Math.ceil(this.filtered.length / PAGE_SIZE));
+        async load() {
+            const request = ++this.request;
+            const { data, message } = await send('GET', '/expenses/list?' + new URLSearchParams({ ...this.filters, page: this.page }));
+            if (request !== this.request) return; // A newer search is already on its way.
+            this.loading = false;
+            if (!data) return this.toast(message, 'error');
+            if (this.page > data.pages) return this.go(data.pages);
+            Object.assign(this, data);
         },
 
         get rangeLabel() {
-            const total = this.filtered.length;
-            if (!total) return 'No expenses';
-            const start = (this.page - 1) * PAGE_SIZE + 1;
-            return `${start}–${Math.min(start + PAGE_SIZE - 1, total)} of ${total} · ${rs(this.sum(this.filtered))}`;
+            if (!this.total) return 'No expenses';
+            const start = (this.page - 1) * 12 + 1;
+            return `${start}–${start + this.rows.length - 1} of ${this.total} · ${rs(this.sum)}`;
         },
 
         resetFilters() {
@@ -145,41 +91,72 @@ export default function expensesPage({ expenses, categories, balances, tab }) {
         },
 
         exportCsv() {
-            const rows = this.filtered.map((e) => [e.reference, longDate(e.created_at), this.category(e.category_id)?.name, e.description, e.amount, e.paid_from, e.user, e.note ?? '']);
-            downloadCsv('expenses.csv', [['Reference', 'Date', 'Category', 'Description', 'Amount', 'Paid from', 'By', 'Note'], ...rows]);
-            this.toast(`Exported ${rows.length} expenses.`);
+            window.location.href = '/expenses/export?' + new URLSearchParams(this.filters);
+        },
+
+        // ---- Summary ----------------------------------------------------
+
+        // Compared with the same days of last month, in percent.
+        get trend() {
+            const { this_month: now, last_to_date: before } = this.summary;
+            return before ? ((now - before) / before) * 100 : null;
+        },
+
+        // Spending by category for the selected month, largest first.
+        get byCategory() {
+            const total = Object.values(this.by_category).reduce((s, v) => s + v, 0);
+            return this.categories
+                .filter((c) => this.by_category[c.id])
+                .map((c) => ({ ...c, amount: this.by_category[c.id], share: (this.by_category[c.id] / total) * 100 }))
+                .sort((a, b) => b.amount - a.amount);
+        },
+
+        monthLabel(offset) {
+            const d = new Date();
+            d.setDate(1);
+            d.setMonth(d.getMonth() - offset);
+            return d.toLocaleDateString('en-PK', { month: 'long', year: 'numeric' });
         },
 
         // ---- Add / edit -------------------------------------------------
 
         openCreate(categoryId = '') {
-            this.form = { id: null, amount: '', category_id: categoryId, description: '', date: localDate(), paid_from: 'Cash', note: '' };
-            this.touched = false;
-            this.formOpen = true;
+            this.openForm({ id: null, token: newToken(), amount: '', category_id: categoryId, description: '', date: today(), account: 'Cash', note: '' });
         },
 
         openEdit(e) {
-            this.form = { ...e, date: localDate(new Date(e.created_at)), note: e.note ?? '', original: e.amount, original_from: e.paid_from };
+            this.openForm({ ...e, note: e.note ?? '', original: { amount: e.amount, account: e.account } });
+        },
+
+        openForm(form) {
+            this.form = form;
             this.touched = false;
+            this.serverError = null;
             this.formOpen = true;
         },
 
-        // What the chosen account can cover, counting back an amount already taken by this expense.
+        // What's in the account, counting back an amount this expense already took.
         available(account) {
-            const f = this.form;
-            return this.balances[account] + (f?.id && f.original_from === account ? f.original : 0);
+            const before = this.form?.original;
+            return this.balances[account] + (before?.account === account ? before.amount : 0);
+        },
+
+        // Only a warning: the money was already spent, so it can always be written down.
+        get tooMuch() {
+            const { amount, account } = this.form ?? {};
+            if (!this.balances || !(Number(amount) > this.available(account))) return null;
+            return `${account} only has ${rs(this.available(account))} in the system. You can still save this. If the figure is wrong, check the starting balances in Cash Management.`;
         },
 
         get formErrors() {
             const f = this.form;
             const e = {};
             if (!f) return e;
-            if (!(Number(f.amount) > 0)) e.amount = 'Enter the amount paid.';
-            else if (Number(f.amount) > this.available(f.paid_from)) e.paid_from = `${f.paid_from} has only ${rs(this.available(f.paid_from))}.`;
+            if (!Number.isInteger(Number(f.amount)) || Number(f.amount) < 1) e.amount = 'Enter the amount paid, in whole rupees.';
             if (!f.category_id) e.category_id = 'Choose a category.';
             if (!f.description.trim()) e.description = 'Say what the money was spent on.';
             if (!f.date) e.date = 'Choose the date.';
-            else if (f.date > localDate()) e.date = 'The date cannot be in the future.';
+            else if (f.date > today()) e.date = 'The date can’t be in the future.';
             return e;
         },
 
@@ -187,43 +164,28 @@ export default function expensesPage({ expenses, categories, balances, tab }) {
             return this.touched ? this.formErrors[field] : null;
         },
 
-        save() {
+        async save() {
             this.touched = true;
-            if (Object.keys(this.formErrors).length) return;
-
+            if (this.saving || Object.keys(this.formErrors).length) return;
             const f = this.form;
-            const amount = Math.round(Number(f.amount));
-            const time = f.date === localDate() ? new Date() : new Date(`${f.date}T12:00:00`);
-            const record = {
-                category_id: Number(f.category_id),
-                description: f.description.trim(),
-                amount,
-                paid_from: f.paid_from,
-                created_at: time.toISOString(),
-                note: f.note.trim() || null,
-            };
-
-            if (f.id) {
-                const existing = this.expenses.find((x) => x.id === f.id);
-                this.balances[existing.paid_from] += existing.amount;
-                Object.assign(existing, record);
-                this.toast(`${existing.reference} updated.`);
-            } else {
-                const id = Math.max(...this.expenses.map((x) => x.id)) + 1;
-                this.expenses.unshift({ id, reference: `EXP-${String(id + 100).padStart(4, '0')}`, user: 'Owner', ...record });
-                this.expenses.sort((a, b) => b.created_at.localeCompare(a.created_at));
-                this.toast(`Expense saved. ${rs(amount)} paid from ${record.paid_from}.`);
-            }
-            this.balances[record.paid_from] -= amount;
+            const body = { amount: Number(f.amount), category_id: Number(f.category_id), description: f.description.trim(), account: f.account, spent_on: f.date, note: f.note.trim() || null };
+            const data = await this.change(f.id ? 'PUT' : 'POST', f.id ? `/expenses/${f.id}` : '/expenses', f.id ? body : { ...body, token: f.token });
+            if (!data) return;
             this.formOpen = false;
+            this.toast(f.id ? `${data.saved.reference} updated.` : `Expense saved. ${rs(body.amount)} paid from ${body.account}.`);
         },
 
-        confirmDelete() {
+        askDelete(e) {
+            this.serverError = null;
+            this.deleteTarget = e;
+        },
+
+        async confirmDelete() {
+            if (this.saving) return;
             const e = this.deleteTarget;
-            this.balances[e.paid_from] += e.amount;
-            this.expenses = this.expenses.filter((x) => x.id !== e.id);
-            this.toast(`${e.reference} deleted. ${rs(e.amount)} returned to ${e.paid_from}.`);
+            if (!(await this.change('DELETE', `/expenses/${e.id}`))) return;
             this.deleteTarget = null;
+            this.toast(`${e.reference} deleted. ${rs(e.amount)} is back in ${e.account}.`);
         },
 
         // ---- Categories -------------------------------------------------
@@ -232,12 +194,9 @@ export default function expensesPage({ expenses, categories, balances, tab }) {
             return this.categories.find((c) => c.id === id);
         },
 
-        countIn(id) {
-            return this.expenses.filter((e) => e.category_id === id).length;
-        },
-
         openCategory(c = null) {
-            this.catForm = c ? { ...c } : { id: null, name: '', icon: 'tag', tone: 'zinc' };
+            this.catForm = c ? { id: c.id, name: c.name, icon: c.icon } : { id: null, name: '', icon: 'tag' };
+            this.serverError = null;
             this.catOpen = true;
         },
 
@@ -246,31 +205,52 @@ export default function expensesPage({ expenses, categories, balances, tab }) {
             return this.categories.some((c) => c.name.toLowerCase() === name && c.id !== this.catForm.id);
         },
 
-        saveCategory() {
+        async saveCategory() {
             const name = this.catForm.name.trim();
-            if (!name || this.categoryExists) return;
-            if (this.catForm.id) Object.assign(this.category(this.catForm.id), { ...this.catForm, name });
-            else this.categories.push({ ...this.catForm, name, id: Math.max(...this.categories.map((c) => c.id)) + 1 });
-            this.toast(`Category “${name}” saved.`);
+            if (this.saving || !name || this.categoryExists) return;
+            const { id, icon } = this.catForm;
+            if (!(await this.change(id ? 'PUT' : 'POST', id ? `/expense-categories/${id}` : '/expense-categories', { name, icon }))) return;
             this.catOpen = false;
+            this.toast(`Category “${name}” saved.`);
         },
 
-        deleteCategory() {
-            const c = this.catDelete;
-            this.categories = this.categories.filter((x) => x.id !== c.id);
-            this.toast(`Category “${c.name}” deleted.`);
+        askDeleteCategory(c) {
+            this.serverError = null;
+            this.catDelete = c;
+        },
+
+        async deleteCategory() {
+            if (this.saving) return;
+            const { id, name } = this.catDelete;
+            if (!(await this.change('DELETE', `/expense-categories/${id}`))) return;
+            if (Number(this.filterCategory) === id) this.filterCategory = '';
             this.catDelete = null;
+            this.toast(`Category “${name}” deleted.`);
         },
 
         // ---- Helpers ----------------------------------------------------
+
+        // Saves, then refreshes the list. On an error the open window shows it.
+        async change(method, url, body) {
+            this.serverError = null;
+            this.saving = true;
+            const { data, message } = await send(method, url, body);
+            this.saving = false;
+            if (!data) {
+                this.serverError = message;
+                return null;
+            }
+            if (data.categories) this.categories = data.categories;
+            this.load();
+            return data;
+        },
 
         tone(name) {
             return TONES[name] ?? TONES.zinc;
         },
 
         rs,
-        when,
-        longDate,
+        dayLabel,
 
         toast(message, type = 'success') {
             this.$store.toasts.push(message, { type });

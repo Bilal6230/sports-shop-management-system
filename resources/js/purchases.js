@@ -5,14 +5,9 @@
  * Everything is saved on the server, which changes the stock, the average cost
  * and the khata together and answers with the fresh lists.
  */
-import { rs, daysAgo, downloadCsv, findItems, inRange, printPage, send } from './helpers';
+import { rs, daysAgo, downloadCsv, findItems, inRange, printPage, send, today } from './helpers';
 
 const PAGE_SIZE = 10;
-
-const today = () => {
-    const d = new Date();
-    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-};
 
 const isWhole = (value, min) => String(value).trim() !== '' && Number.isInteger(Number(value)) && Number(value) >= min;
 

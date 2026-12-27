@@ -5,21 +5,13 @@ namespace App\Demo;
 use Illuminate\Support\Carbon;
 
 /**
- * Recorded money for the Cash Management prototype.
+ * Dummy money for the Dashboard. Cash Management itself is live, see App\Support\CashLedger.
  *
- * There is no manual cash entry: every transaction comes from a sale, return,
- * exchange, purchase or expense, as it will in Stage B. Balances start from the
- * opening balances entered when the system was set up.
+ * Every transaction comes from the dummy sales, returns, exchanges, purchases
+ * and expenses.
  */
 class DemoCash
 {
-    public const ACCOUNTS = [
-        'Cash' => ['label' => 'Shop cash', 'icon' => 'banknote'],
-        'Bank' => ['label' => 'Bank', 'icon' => 'landmark'],
-        'JazzCash' => ['label' => 'JazzCash', 'icon' => 'smartphone'],
-        'Easypaisa' => ['label' => 'Easypaisa', 'icon' => 'smartphone'],
-    ];
-
     /** Balances on the day the system was set up. */
     private const OPENING = ['Cash' => 60000, 'Bank' => 240000, 'JazzCash' => 8000, 'Easypaisa' => 5000];
 

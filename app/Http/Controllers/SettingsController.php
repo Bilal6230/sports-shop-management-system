@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Demo\DemoCash;
+use App\Models\CashAccount;
 use App\Support\Device;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -66,12 +66,14 @@ class SettingsController extends Controller
     }
 
     /**
-     * Demo values until the settings table exists.
+     * Demo values until the settings table exists, except the starting balances.
      *
      * @return array<string, array<string, mixed>>
      */
     private function shopSettings(): array
     {
+        $openings = CashAccount::openings();
+
         return [
             'shop' => [
                 'name' => config('shop.name'),
@@ -100,11 +102,11 @@ class SettingsController extends Controller
                 'allow_negative_stock' => false,
                 'low_stock_default' => 5,
             ],
-            'payments' => collect(DemoCash::ACCOUNTS)->map(fn ($meta, $key) => [
+            'payments' => collect(CashAccount::ALL)->map(fn ($meta, $key) => [
                 'label' => $meta['label'],
                 'icon' => $meta['icon'],
                 'enabled' => true,
-                'opening' => DemoCash::opening()[$key],
+                'opening' => $openings[$key],
                 'details' => match ($key) {
                     'Bank' => 'Meezan Bank · 0123 4567 8901',
                     'JazzCash' => '0300 1234567',

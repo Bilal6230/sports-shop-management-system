@@ -2,6 +2,7 @@
 
 namespace App\Demo;
 
+use App\Models\CashAccount;
 use Illuminate\Support\Carbon;
 
 /**
@@ -47,8 +48,8 @@ class DemoDashboard
             'cash' => [
                 'total' => array_sum(DemoCash::balances()),
                 'accounts' => collect(DemoCash::balances())->map(fn ($amount, $key) => [
-                    'name' => DemoCash::ACCOUNTS[$key]['label'],
-                    'icon' => DemoCash::ACCOUNTS[$key]['icon'],
+                    'name' => CashAccount::ALL[$key]['label'],
+                    'icon' => CashAccount::ALL[$key]['icon'],
                     'amount' => $amount,
                 ])->values()->all(),
             ],

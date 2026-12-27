@@ -5,7 +5,7 @@ namespace App\Demo;
 use Illuminate\Support\Carbon;
 
 /**
- * Dummy shop expenses for the Expenses prototype.
+ * Dummy shop expenses for Reports and the Dashboard. The Expenses page is live.
  *
  * Field names follow the planned `expenses` and `expense_categories` tables.
  * Each expense is paid from one of the shop's payment accounts.

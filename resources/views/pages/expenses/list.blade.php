@@ -3,10 +3,10 @@
         <div class="flex flex-col gap-3 border-b border-zinc-100 p-4 lg:flex-row lg:flex-wrap lg:items-center dark:border-zinc-800">
             <div class="relative flex-1 lg:max-w-xs">
                 <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
-                <input type="search" x-model.debounce.150ms="search" placeholder="Search description or reference" class="field pl-9" aria-label="Search expenses">
+                <input type="search" x-model.debounce.300ms="search" placeholder="Search description or reference" class="field pl-9" aria-label="Search expenses">
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                @foreach (['month' => ['Month', ['0' => 'This month', '1' => 'Last month', '2' => '2 months ago', 'all' => 'All time']], 'filterAccount' => ['Paid from', ['' => 'All accounts', 'Cash' => 'Cash', 'Bank' => 'Bank', 'JazzCash' => 'JazzCash', 'Easypaisa' => 'Easypaisa']]] as $model => [$aria, $options])
+                @foreach (['month' => ['Month', ['0' => 'This month', '1' => 'Last month', '2' => '2 months ago', 'all' => 'All time']], 'filterAccount' => ['Paid from', ['' => 'All accounts', ...array_combine(array_keys($accounts), array_keys($accounts))]]] as $model => [$aria, $options])
                     <div class="relative">
                         <select x-model="{{ $model }}" class="field h-10 w-auto appearance-none py-0 pr-8" aria-label="{{ $aria }}">
                             @foreach ($options as $value => $label)
@@ -40,32 +40,26 @@
                     </span>
                     <button type="button" x-on:click="openEdit(e)" class="min-w-0 flex-1 text-left">
                         <span class="block truncate text-sm font-medium text-zinc-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400" x-text="e.description"></span>
-                        <span class="block truncate text-xs text-zinc-500"><span x-text="category(e.category_id)?.name ?? 'Uncategorised'"></span> · <span x-text="when(e.created_at)"></span><span class="hidden sm:inline"> · <span class="tabular font-mono" x-text="e.reference"></span></span></span>
+                        <span class="block truncate text-xs text-zinc-500"><span x-text="category(e.category_id)?.name ?? 'Uncategorised'"></span> · <span x-text="dayLabel(e.date)"></span><span class="hidden sm:inline"> · <span class="tabular font-mono" x-text="e.reference"></span></span></span>
                     </button>
-                    <span class="hidden w-24 shrink-0 text-sm text-zinc-600 md:block dark:text-zinc-400" x-text="e.paid_from"></span>
+                    <span class="hidden w-24 shrink-0 text-sm text-zinc-600 md:block dark:text-zinc-400" x-text="e.account"></span>
                     <span class="tabular w-24 shrink-0 text-right text-sm font-semibold text-zinc-900 dark:text-white" x-text="rs(e.amount)"></span>
                     <x-ui.row-menu label="'Actions for ' + e.description" width="w-40" class="shrink-0">
                         <button type="button" x-on:click="open = false; openEdit(e)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="square-pen" class="text-zinc-400" /> Edit</button>
-                        <button type="button" x-on:click="open = false; deleteTarget = e" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><x-icon name="trash-2" /> Delete</button>
+                        <button type="button" x-on:click="open = false; askDelete(e)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><x-icon name="trash-2" /> Delete</button>
                     </x-ui.row-menu>
                 </li>
             </template>
         </ul>
 
-        <div x-show="! loading && ! filtered.length" x-cloak>
+        <div x-show="! loading && ! total" x-cloak>
             <x-ui.empty-state icon="wallet" title="No expenses found" description="Nothing matches these filters. Try another month or category.">
                 <x-ui.button variant="secondary" x-on:click="resetFilters()">Show all expenses</x-ui.button>
                 <x-ui.button icon="plus" x-on:click="openCreate()">Add expense</x-ui.button>
             </x-ui.empty-state>
         </div>
 
-        <div class="flex items-center justify-between gap-3 border-t border-zinc-100 px-4 py-3 text-sm dark:border-zinc-800">
-            <p class="tabular text-zinc-500 dark:text-zinc-400" x-text="rangeLabel"></p>
-            <div class="flex items-center gap-1">
-                <x-ui.button variant="secondary" size="sm" icon="chevron-left" x-bind:disabled="page === 1" x-on:click="page--">Previous</x-ui.button>
-                <x-ui.button variant="secondary" size="sm" icon-right="chevron-right" x-bind:disabled="page === pageCount" x-on:click="page++">Next</x-ui.button>
-            </div>
-        </div>
+        @include('pages.sales.pager')
     </div>
 
     {{-- Where the money went --}}
