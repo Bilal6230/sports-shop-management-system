@@ -1,3 +1,2 @@
-<span class="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md shadow-brand-700/30 ring-1 ring-white/20 ring-inset">
-    <x-icon name="trophy" class="size-[18px]" stroke="2.25" />
-</span>
+{{-- Small square mark. The full logo's curved name is unreadable at this size, so this is the badge alone. --}}
+<img src="{{ asset('images/icon-192.png') }}" alt="" width="36" height="36" class="size-9 shrink-0 rounded-xl shadow-md shadow-black/15">

@@ -5,7 +5,7 @@
  * posts to the server, which updates stock, cash and profit in one transaction
  * against the original invoice.
  */
-import { rs, when, longDate, daysAgo, downloadCsv, inRange } from './helpers';
+import { rs, when, longDate, daysAgo, downloadCsv, inRange, printPage } from './helpers';
 
 const PAGE_SIZE = 12;
 
@@ -173,7 +173,7 @@ export default function salesPage({ sales, returns, exchanges, products, methods
 
         reprint(sale) {
             this.printing = sale;
-            this.$nextTick(() => window.print());
+            this.$nextTick(printPage);
         },
 
         // ---- Return -----------------------------------------------------

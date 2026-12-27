@@ -208,6 +208,19 @@ class PrototypeScreensTest extends TestCase
         $this->get('/settings?section=receipt')->assertOk()->assertViewHas('section', 'receipt');
     }
 
+    public function test_the_shop_logo_is_shown_and_its_files_exist(): void
+    {
+        foreach ([config('shop.logo'), config('shop.logo_receipt'), 'images/icon-32.png', 'images/icon-180.png', 'images/icon-192.png'] as $file) {
+            $this->assertFileExists(public_path($file));
+        }
+
+        $this->get('/pos')->assertSee('images/icon-192.png')->assertSee(config('shop.logo_receipt'));
+        $this->get('/sales')->assertSee(config('shop.logo_receipt'));
+
+        auth()->logout();
+        $this->get('/login')->assertSee(config('shop.logo'));
+    }
+
     public function test_every_product_sells_above_cost(): void
     {
         foreach (DemoProducts::all() as $product) {

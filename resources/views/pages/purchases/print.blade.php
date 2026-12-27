@@ -3,9 +3,13 @@
     <template x-if="printing">
         <div class="w-[180mm] bg-white p-2 font-sans text-[13px] text-black">
             <div class="flex items-start justify-between">
-                <div>
-                    <p class="text-[1.5em] font-bold">{{ config('shop.name') }}</p>
-                    <p>{{ config('shop.address') }} · Tel: {{ config('shop.phone') }}</p>
+                <div class="flex items-center gap-3">
+                    <img src="{{ asset(config('shop.logo_receipt')) }}" alt="" width="900" height="806" class="h-auto w-[24mm]">
+                    <div>
+                        <p class="text-[1.5em] font-bold">{{ config('shop.name') }}</p>
+                        <p>{{ config('shop.address') }}</p>
+                        <p>Tel: {{ config('shop.phone') }}</p>
+                    </div>
                 </div>
                 <div class="text-right">
                     <p class="text-[1.3em] font-bold" x-text="printing.kind === 'khata' ? 'Party khata' : 'Purchase invoice'"></p>

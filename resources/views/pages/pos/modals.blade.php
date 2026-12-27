@@ -188,6 +188,7 @@
     <template x-if="lastSale">
         <div x-bind:class="printSize === '80mm' ? 'w-[72mm] text-[11px]' : 'w-[180mm] text-[13px]'" class="bg-white p-2 font-sans text-black">
             <div class="text-center">
+                <img src="{{ asset(config('shop.logo_receipt')) }}" alt="" width="900" height="806" class="mx-auto mb-1 h-auto w-[28mm]">
                 <p class="text-[1.4em] font-bold">{{ config('shop.name') }}</p>
                 <p>{{ config('shop.address') }}</p>
                 <p>Tel: {{ config('shop.phone') }}</p>

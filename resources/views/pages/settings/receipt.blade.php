@@ -50,7 +50,8 @@
         <div class="rounded-2xl bg-zinc-100 p-6 dark:bg-zinc-800/60">
             <div class="mx-auto bg-white px-5 py-6 font-mono text-[11px] leading-relaxed text-zinc-800 shadow-md transition-all" x-bind:class="previewWidth">
                 <div class="text-center">
-                    <span x-show="s.receipt.show_logo" class="mx-auto mb-2 grid size-10 place-items-center overflow-hidden rounded-lg bg-zinc-900 font-sans text-sm font-bold text-white">
+                    <img x-show="s.receipt.show_logo && s.shop.logo_receipt" x-bind:src="s.shop.logo_receipt" alt="" class="mx-auto mb-2 w-24">
+                    <span x-show="s.receipt.show_logo && ! s.shop.logo_receipt" class="mx-auto mb-2 grid size-10 place-items-center overflow-hidden rounded-lg bg-zinc-900 font-sans text-sm font-bold text-white">
                         <img x-show="s.shop.logo" x-bind:src="s.shop.logo" alt="" class="size-full object-cover grayscale">
                         <span x-show="! s.shop.logo" x-text="shopInitials"></span>
                     </span>

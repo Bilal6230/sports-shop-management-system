@@ -5,7 +5,7 @@
  * Everything is saved on the server, which changes the stock, the average cost
  * and the khata together and answers with the fresh lists.
  */
-import { rs, daysAgo, downloadCsv, findItems, inRange, send } from './helpers';
+import { rs, daysAgo, downloadCsv, findItems, inRange, printPage, send } from './helpers';
 
 const PAGE_SIZE = 10;
 
@@ -478,7 +478,7 @@ export default function purchasesPage({ purchases, products, suppliers, tab }) {
 
         print(kind, record) {
             this.printing = { kind, record };
-            this.$nextTick(() => window.print());
+            this.$nextTick(printPage);
         },
 
         rs,

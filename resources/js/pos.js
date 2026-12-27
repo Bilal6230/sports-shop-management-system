@@ -5,6 +5,8 @@
  * sale only simulates saving. In Stage B the `complete()` call posts to the
  * server, which saves the sale, stock and cash in one database transaction.
  */
+import { printPage } from './helpers';
+
 const PAYMENT_METHODS = [
     { id: 'cash', label: 'Cash', icon: 'banknote' },
     { id: 'bank', label: 'Bank / Card', icon: 'landmark' },
@@ -390,7 +392,7 @@ export default function pos({ products, nextInvoice, seller }) {
 
         print(size) {
             this.printSize = size;
-            this.$nextTick(() => window.print());
+            this.$nextTick(printPage);
         },
 
         // ---- Keyboard --------------------------------------------------

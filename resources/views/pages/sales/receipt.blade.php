@@ -3,6 +3,7 @@
     <template x-if="printing">
         <div class="w-[72mm] bg-white p-2 font-sans text-[11px] text-black">
             <div class="text-center">
+                <img src="{{ asset(config('shop.logo_receipt')) }}" alt="" width="900" height="806" class="mx-auto mb-1 h-auto w-[28mm]">
                 <p class="text-[1.4em] font-bold">{{ config('shop.name') }}</p>
                 <p>{{ config('shop.address') }}</p>
                 <p>Tel: {{ config('shop.phone') }}</p>

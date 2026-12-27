@@ -13,12 +13,8 @@
                 <rect x="310" y="120" width="70" height="160" />
             </svg>
 
-            <div class="relative flex items-center gap-3">
-                @include('layouts.partials.logo')
-                <div class="leading-tight">
-                    <p class="text-sm font-semibold text-white">{{ config('shop.name') }}</p>
-                    <p class="text-xs text-brand-200/80">{{ config('shop.tagline') }}</p>
-                </div>
+            <div class="relative">
+                <img src="{{ asset(config('shop.logo')) }}" alt="{{ config('shop.name') }}" width="720" height="720" class="size-44 rounded-3xl shadow-xl shadow-black/30">
             </div>
 
             <div class="relative max-w-md">
@@ -41,10 +37,7 @@
         {{-- Sign-in form --}}
         <section class="flex flex-col justify-center px-6 py-12 sm:px-12">
             <div class="mx-auto w-full max-w-sm">
-                <div class="flex items-center gap-3 lg:hidden">
-                    @include('layouts.partials.logo')
-                    <p class="text-sm font-semibold">{{ config('shop.name') }}</p>
-                </div>
+                <img src="{{ asset(config('shop.logo')) }}" alt="{{ config('shop.name') }}" width="720" height="720" class="size-28 rounded-2xl shadow-md shadow-black/15 lg:hidden">
 
                 <h1 class="mt-8 text-2xl font-semibold tracking-tight text-zinc-950 lg:mt-0 dark:text-white">Welcome back</h1>
                 <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">Sign in with the staff account your shop owner gave you.</p>

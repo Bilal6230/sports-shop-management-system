@@ -5,10 +5,13 @@
  | The shop details move to the settings table when Settings goes live.
  */
 return [
-    'name' => env('SHOP_NAME', 'Sports Shop'),
+    'name' => env('SHOP_NAME', 'Shahzaib Sports'),
     'tagline' => 'Management System',
-    'address' => 'Shop 14, Main Boulevard, Lahore',
+    'address' => '6C, Hameed Center, Anarkali Bazar, Arifwala',
     'phone' => '0300 1234567',
+    // Files in public/. The receipt version is pure black and white for thermal printers.
+    'logo' => 'images/logo.webp',
+    'logo_receipt' => 'images/logo-receipt.png',
     'currency' => 'Rs.',
     'invoice_footer' => 'Thank you for shopping with us! Exchange within 7 days with this receipt.',
 
