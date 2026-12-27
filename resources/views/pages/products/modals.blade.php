@@ -52,12 +52,13 @@
                             <label for="pf-{{ $field }}" class="text-sm font-medium text-zinc-700 dark:text-zinc-300">{{ $label }}</label>
                             <div class="relative">
                                 <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-zinc-400">Rs.</span>
-                                <input id="pf-{{ $field }}" type="number" min="0" step="any" x-model="form.{{ $field }}" x-on:blur="touched.{{ $field }} = true" class="field tabular pl-10" placeholder="0" x-bind:class="error('{{ $field }}') && 'border-red-400'">
+                                <input id="pf-{{ $field }}" type="number" min="0" step="any" x-model="form.{{ $field }}" x-on:blur="touched.{{ $field }} = true" @if ($field === 'purchase_price') x-bind:disabled="form.has_purchases" @endif class="field tabular pl-10 disabled:cursor-not-allowed disabled:opacity-60" placeholder="0" x-bind:class="error('{{ $field }}') && 'border-red-400'">
                             </div>
                             <p x-show="error('{{ $field }}')" x-text="error('{{ $field }}')" class="text-xs font-medium text-red-600 dark:text-red-400"></p>
                         </div>
                     @endforeach
                 </div>
+                <p x-show="form.has_purchases" class="text-xs text-zinc-500">The cost is the average of your purchases, with bilti. It updates when you record a purchase.</p>
                 <p class="text-xs text-zinc-500">All sizes share these prices. Leave wholesale empty to use the retail price.</p>
                 <div class="flex items-center justify-between rounded-xl bg-zinc-50 px-4 py-3 text-sm dark:bg-zinc-800/60">
                     <span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><x-icon name="trending-up" class="text-zinc-400" /> Retail margin</span>

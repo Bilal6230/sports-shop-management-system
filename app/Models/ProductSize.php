@@ -63,6 +63,21 @@ class ProductSize extends Model
         return $this->hasOne(StockMovement::class)->latestOfMany();
     }
 
+    public function fullName(): string
+    {
+        return $this->product->name.($this->name === '' ? '' : ", size {$this->name}");
+    }
+
+    /** Stop with a message that names the item when there isn't enough of it. */
+    public function requireStock(int $quantity): void
+    {
+        $stock = (int) self::whereKey($this->id)->lockForUpdate()->value('stock');
+
+        if ($stock < $quantity) {
+            throw ValidationException::withMessages(['items' => "{$this->fullName()}: only {$stock} of these {$quantity} are still in stock."]);
+        }
+    }
+
     public function cannotRemoveMessage(): string
     {
         $size = $this->name === '' ? 'This product without a size' : "Size {$this->name}";
@@ -71,9 +86,9 @@ class ProductSize extends Model
     }
 
     /** Add stock, or take it away with a negative quantity. */
-    public function moveStock(User $user, string $type, int $quantity, ?string $note = null): StockMovement
+    public function moveStock(User $user, string $type, int $quantity, ?string $note = null, ?float $unitCost = null, ?string $document = null): StockMovement
     {
-        return $this->changeStock($user, $type, fn () => $quantity, $note);
+        return $this->changeStock($user, $type, fn () => $quantity, $note, $unitCost, $document);
     }
 
     /** Set the stock to what was counted on the shelf. */
@@ -82,10 +97,13 @@ class ProductSize extends Model
         return $this->changeStock($user, 'count', fn (int $stock) => $counted - $stock, $note);
     }
 
-    /** @param  callable(int): int  $change  Gets the current stock, returns how much to add. */
-    private function changeStock(User $user, string $type, callable $change, ?string $note): StockMovement
+    /**
+     * @param  callable(int): int  $change  Gets the current stock, returns how much to add.
+     * @param  ?float  $unitCost  The product's average cost when left out.
+     */
+    private function changeStock(User $user, string $type, callable $change, ?string $note, ?float $unitCost = null, ?string $document = null): StockMovement
     {
-        return DB::transaction(function () use ($user, $type, $change, $note) {
+        return DB::transaction(function () use ($user, $type, $change, $note, $unitCost, $document) {
             // Lock the row, so two people can't both use the last item.
             $stock = (int) self::whereKey($this->id)->lockForUpdate()->value('stock');
             $quantity = $change($stock);
@@ -106,8 +124,9 @@ class ProductSize extends Model
                 'type' => $type,
                 'quantity' => $quantity,
                 'balance_after' => $this->stock,
-                'unit_cost' => $this->product->average_cost,
+                'unit_cost' => $unitCost ?? $this->product->average_cost,
                 'note' => $note,
+                'document' => $document,
             ]);
         });
     }

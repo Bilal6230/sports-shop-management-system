@@ -50,4 +50,15 @@ class Product extends Model
     {
         return $this->hasMany(ProductSize::class);
     }
+
+    /**
+     * Purchases that weren't cancelled. Once there is one, the average cost
+     * follows the purchases and can't be typed in any more.
+     *
+     * @return HasMany<PurchaseItem, $this>
+     */
+    public function purchaseItems(): HasMany
+    {
+        return $this->hasMany(PurchaseItem::class)->live();
+    }
 }

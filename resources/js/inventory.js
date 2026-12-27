@@ -5,7 +5,7 @@
  * product. An adjustment is saved on the server, which writes the movement and
  * the new stock together and answers with the fresh lists.
  */
-import { downloadCsv, send } from './helpers';
+import { downloadCsv, findItems, send } from './helpers';
 
 const PAGE_SIZE = 12;
 
@@ -245,8 +245,8 @@ export default function inventoryPage({ items, categories, movements, types, tab
 
         get drawerStats() {
             const recent = this.movements.filter((m) => m.item_id === this.drawerId && this.daysAgo(m.created_at) < 30);
-            const sum = (types) => recent.filter((m) => types.includes(m.type)).reduce((s, m) => s + Math.abs(m.quantity), 0);
-            return { sold: sum(['sale']), received: sum(['opening', 'purchase', 'return']), lost: sum(['damaged', 'lost']) };
+            const sum = (types) => recent.filter((m) => types.includes(m.type)).reduce((s, m) => s + m.quantity, 0);
+            return { sold: Math.abs(sum(['sale'])), received: sum(['opening', 'purchase', 'supplier_return', 'return']), lost: Math.abs(sum(['damaged', 'lost'])) };
         },
 
         // A size that was removed from its product has no drawer.
@@ -280,13 +280,7 @@ export default function inventoryPage({ items, categories, movements, types, tab
         },
 
         get productMatches() {
-            const q = this.productQuery.trim().toLowerCase();
-            if (!q) return [];
-            const scanned = this.items.filter((p) => p.barcode.toLowerCase() === q);
-            if (scanned.length) return scanned;
-            // Every word must match, so "running 42" finds that size.
-            const words = q.split(/\s+/);
-            return this.items.filter((p) => words.every((word) => `${p.name} ${p.size} ${p.code} ${p.barcode}`.toLowerCase().includes(word))).slice(0, 8);
+            return findItems(this.items, this.productQuery, (p) => `${p.name} ${p.size} ${p.code}`);
         },
 
         pickProduct(p) {

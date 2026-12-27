@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * Test accounts and sample products for development. Never seeds a real shop: create its owner
+ * Test accounts, sample products and purchases for development. Never seeds a real shop: create its owner
  * with `php artisan shop:create-owner` instead.
  */
 class DatabaseSeeder extends Seeder
@@ -42,6 +42,6 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        $this->call(SampleProductsSeeder::class);
+        $this->call([SampleProductsSeeder::class, SamplePurchasesSeeder::class]);
     }
 }

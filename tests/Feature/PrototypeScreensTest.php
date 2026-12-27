@@ -99,13 +99,6 @@ class PrototypeScreensTest extends TestCase
         $this->assertSame($references, array_values(array_unique($references)));
     }
 
-    public function test_purchases_page_lists_purchase_history(): void
-    {
-        $first = DemoPurchases::all()[0];
-
-        $this->get('/purchases')->assertOk()->assertSee('New purchase')->assertSee($first['reference']);
-    }
-
     public function test_purchase_totals_match_their_lines(): void
     {
         foreach (DemoPurchases::all() as $purchase) {

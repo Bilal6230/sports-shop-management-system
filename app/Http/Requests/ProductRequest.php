@@ -20,6 +20,10 @@ class ProductRequest extends FormRequest
             'code' => mb_strtoupper(trim((string) $this->input('code'))),
             'wholesale_price' => $this->input('wholesale_price') ?: null,
         ]);
+
+        if ($this->route('product')?->purchaseItems()->exists()) {
+            $this->merge(['purchase_price' => $this->route('product')->average_cost]);
+        }
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */

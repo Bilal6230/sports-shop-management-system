@@ -26,6 +26,7 @@ const EMPTY_PRODUCT = {
     category_id: '',
     brand_id: '',
     purchase_price: '',
+    has_purchases: false,
     retail_price: '',
     wholesale_price: '',
     min_stock: 5,

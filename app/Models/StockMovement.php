@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One change to the stock of a size. Rows are only ever added.
  */
-#[Fillable(['user_id', 'type', 'quantity', 'balance_after', 'unit_cost', 'note'])]
+#[Fillable(['user_id', 'type', 'quantity', 'balance_after', 'unit_cost', 'note', 'document'])]
 class StockMovement extends Model
 {
     public const UPDATED_AT = null;
@@ -18,6 +18,7 @@ class StockMovement extends Model
     public const TYPES = [
         'sale' => ['label' => 'Sale', 'tone' => 'zinc'],
         'purchase' => ['label' => 'Purchase', 'tone' => 'brand'],
+        'supplier_return' => ['label' => 'Returned to party', 'tone' => 'amber'],
         'return' => ['label' => 'Customer return', 'tone' => 'sky'],
         'damaged' => ['label' => 'Damaged', 'tone' => 'red'],
         'lost' => ['label' => 'Lost', 'tone' => 'red'],
@@ -46,6 +47,6 @@ class StockMovement extends Model
 
     public function reference(): string
     {
-        return $this->type === 'opening' ? 'Opening stock' : sprintf('ADJ-%05d', $this->id);
+        return $this->document ?? ($this->type === 'opening' ? 'Opening stock' : sprintf('ADJ-%05d', $this->id));
     }
 }

@@ -15,10 +15,11 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 /*
- | Login, staff, My account, products and inventory are live. The other screens
+ | Login, staff, My account, products, inventory and purchases are live. The other screens
  | still run on dummy data from app/Demo, but are already limited to the roles
  | that may open them.
  */
@@ -39,7 +40,6 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
     Route::middleware('password.changed')->group(function () {
         Route::get('/pos', PosController::class)->middleware('can:pos.sell')->name('pos');
         Route::get('/dashboard', DashboardController::class)->middleware('can:reports.view')->name('dashboard');
-        Route::get('/purchases', PurchaseController::class)->middleware('can:purchases.manage')->name('purchases');
         // Everyone can open Sales History; without sales.view it only has their own sales.
         Route::get('/sales', SalesController::class)->name('sales');
         Route::get('/expenses', ExpenseController::class)->middleware('can:expenses.manage')->name('expenses');
@@ -59,6 +59,24 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
             Route::get('/inventory', 'index')->name('inventory');
             Route::post('/inventory/adjustments', 'adjust')->name('inventory.adjust');
             Route::get('/inventory/{size}/history', 'history')->name('inventory.history');
+        });
+
+        Route::middleware('can:purchases.manage')->group(function () {
+            Route::controller(PurchaseController::class)->group(function () {
+                Route::get('/purchases', 'index')->name('purchases');
+                Route::post('/purchases', 'store')->name('purchases.store');
+                Route::put('/purchases/{purchase}/cancel', 'cancel')->name('purchases.cancel');
+                Route::post('/purchases/{purchase}/returns', 'storeReturn')->name('purchases.returns.store');
+                Route::put('/supplier-returns/{return}/cancel', 'cancelReturn')->name('purchases.returns.cancel');
+            });
+
+            // The parties and their khata, on the Purchases page.
+            Route::apiResource('suppliers', SupplierController::class)->only(['store', 'update', 'destroy']);
+            Route::controller(SupplierController::class)->group(function () {
+                Route::get('/suppliers/{supplier}/khata', 'khata')->name('suppliers.khata');
+                Route::post('/suppliers/{supplier}/payments', 'pay')->name('suppliers.pay');
+                Route::put('/supplier-payments/{payment}/cancel', 'cancelPayment')->name('suppliers.payments.cancel');
+            });
         });
 
         Route::middleware('can:staff.manage')->controller(StaffController::class)->group(function () {
