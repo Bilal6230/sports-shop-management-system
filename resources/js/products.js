@@ -1,10 +1,12 @@
 /**
  * Products page: catalogue table, categories and brands.
  *
- * Stage A: everything runs in the browser on dummy data and nothing is
- * saved. In Stage B each save() posts to the server and the table reloads
- * from the database; the field names already match the planned tables.
+ * Every change is saved on the server, which checks it again and answers with
+ * the fresh lists. Stock and barcodes belong to a product's sizes.
  */
+import { downloadCsv, send } from './helpers';
+import { barcodeSvg, LABEL_PAPERS, printLabels } from './labels';
+
 const PAGE_SIZE = 10;
 
 // Category colour tiles. Full class names so Tailwind generates them.
@@ -21,16 +23,36 @@ const EMPTY_PRODUCT = {
     id: null,
     name: '',
     code: '',
-    barcode: '',
     category_id: '',
-    brand: '',
+    brand_id: '',
     purchase_price: '',
     retail_price: '',
     wholesale_price: '',
     min_stock: 5,
-    opening_stock: 0,
     is_active: true,
+    has_sizes: false,
+    sizes: [],
 };
+
+const MAX_SIZES = 60;
+
+let nextKey = 1;
+const newSize = (name = '') => ({ key: nextKey++, id: null, name, barcode: '', opening_stock: '' });
+
+const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+/** Turn "39-45" or "S, M, L" into a list of sizes. */
+function parseSizes(text) {
+    return text
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .flatMap((part) => {
+            const [, from, to] = part.match(/^(\d{1,3})\s*[-–]\s*(\d{1,3})$/) ?? [];
+            const count = to - from + 1;
+            return count > 1 && count <= MAX_SIZES ? Array.from({ length: count }, (_, i) => String(Number(from) + i)) : [part];
+        });
+}
 
 export default function productsPage({ products, categories, brands, tab }) {
     return {
@@ -49,13 +71,16 @@ export default function productsPage({ products, categories, brands, tab }) {
         sortDir: 'asc',
         page: 1,
         selected: [],
-        columns: { barcode: false, category: true, brand: true, purchase: true, wholesale: true, margin: true, stock: true },
+        columns: { category: true, brand: true, purchase: true, wholesale: true, margin: true, stock: true },
         loading: true,
 
         // Popups
         formOpen: false,
         form: { ...EMPTY_PRODUCT },
         touched: {},
+        serverErrors: {},
+        sizeInput: '',
+        saving: false,
         confirm: { open: false, ids: [], activate: false },
         catOpen: false,
         catForm: { id: null, name: '', icon: 'tag' },
@@ -63,9 +88,21 @@ export default function productsPage({ products, categories, brands, tab }) {
         brandForm: { id: null, name: '', country: '' },
         deleteTarget: null,
 
+        // Barcode labels
+        labels: { open: false, rows: [], paper: 'roll-50x25', price: true },
+        labelPapers: LABEL_PAPERS,
+        labelSheet: [],
+
         init() {
-            // A short skeleton shows the loading state the real API will have.
-            setTimeout(() => (this.loading = false), 450);
+            this.loading = false;
+
+            // "Edit product" on the Inventory page opens the form here.
+            const url = new URL(window.location);
+            const edit = this.product(Number(url.searchParams.get('edit')));
+            if (edit) this.$nextTick(() => this.openEdit(edit));
+            url.searchParams.delete('edit');
+            window.history.replaceState({}, '', url);
+
             this.$watch('tab', (value) => {
                 const url = new URL(window.location);
                 value === 'products' ? url.searchParams.delete('tab') : url.searchParams.set('tab', value);
@@ -83,13 +120,27 @@ export default function productsPage({ products, categories, brands, tab }) {
 
         stockStatus(p) {
             if (p.stock === 0) return 'out';
-            if (p.stock <= p.min_stock) return 'low';
+            // One size running out matters, even when the others are fine.
+            if (p.sizes.some((size) => size.stock <= p.min_stock)) return 'low';
             return 'available';
+        },
+
+        hasSizes(p) {
+            return p.sizes.some((size) => size.name !== '');
+        },
+
+        sizesLabel(p) {
+            return p.sizes.map((size) => size.name).join(', ');
         },
 
         margin(p) {
             if (!p.retail_price) return 0;
             return ((p.retail_price - p.purchase_price) / p.retail_price) * 100;
+        },
+
+        get averageMargin() {
+            const active = this.products.filter((p) => p.is_active);
+            return active.length ? (active.reduce((sum, p) => sum + this.margin(p), 0) / active.length).toFixed(1) + '%' : '—';
         },
 
         get filtered() {
@@ -98,10 +149,10 @@ export default function productsPage({ products, categories, brands, tab }) {
                 if (this.filterStatus === 'active' && !p.is_active) return false;
                 if (this.filterStatus === 'inactive' && p.is_active) return false;
                 if (this.filterCategory && p.category_id !== Number(this.filterCategory)) return false;
-                if (this.filterBrand && p.brand !== this.filterBrand) return false;
+                if (this.filterBrand && p.brand_id !== Number(this.filterBrand)) return false;
                 if (this.filterStock && this.stockStatus(p) !== this.filterStock) return false;
                 if (!q) return true;
-                return [p.name, p.code, p.barcode, p.brand, this.categoryName(p.category_id)].some((v) => String(v).toLowerCase().includes(q));
+                return [p.name, p.code, ...p.sizes.map((size) => size.barcode), p.brand, this.categoryName(p.category_id)].some((v) => String(v).toLowerCase().includes(q));
             });
 
             const dir = this.sortDir === 'asc' ? 1 : -1;
@@ -171,14 +222,9 @@ export default function productsPage({ products, categories, brands, tab }) {
 
         exportSelected() {
             const rows = this.products.filter((p) => this.selected.includes(p.id));
-            const header = ['Code', 'Barcode', 'Name', 'Category', 'Brand', 'Purchase price', 'Retail price', 'Wholesale price', 'Stock', 'Min stock', 'Status'];
-            const csv = [header, ...rows.map((p) => [p.code, p.barcode, p.name, this.categoryName(p.category_id), p.brand, p.purchase_price, p.retail_price, p.wholesale_price, p.stock, p.min_stock, p.is_active ? 'Active' : 'Inactive'])]
-                .map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(','))
-                .join('\n');
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-            link.download = 'products.csv';
-            link.click();
+            const header = ['Code', 'Name', 'Size', 'Barcode', 'Category', 'Brand', 'Purchase price', 'Retail price', 'Wholesale price', 'Stock', 'Min stock', 'Status'];
+            const lines = rows.flatMap((p) => p.sizes.map((size) => [p.code, p.name, size.name, size.barcode, this.categoryName(p.category_id), p.brand, p.purchase_price, p.retail_price, p.wholesale_price, size.stock, p.min_stock, p.is_active ? 'Active' : 'Inactive']));
+            downloadCsv('products.csv', [header, ...lines]);
             this.toast(`Exported ${rows.length} products.`);
         },
 
@@ -188,34 +234,116 @@ export default function productsPage({ products, categories, brands, tab }) {
             this.confirm = { open: true, ids, activate };
         },
 
-        applyStatus() {
+        async applyStatus() {
             const { ids, activate } = this.confirm;
-            for (const p of this.products) if (ids.includes(p.id)) p.is_active = activate;
-            this.toast(`${ids.length === 1 ? this.product(ids[0]).name : ids.length + ' products'} ${activate ? 'activated' : 'deactivated'}.`);
+            const name = ids.length === 1 ? this.product(ids[0]).name : `${ids.length} products`;
+            const { data } = await this.submit('PUT', '/products/status', { ids, is_active: activate });
+            if (!data) return;
+            this.toast(`${name} ${activate ? 'activated' : 'deactivated'}.`);
             this.confirm.open = false;
             this.selected = [];
+        },
+
+        // Save a change, then show the lists the server sends back.
+        async submit(method, url, body) {
+            if (this.saving) return { errors: {} };
+            this.saving = true;
+            const result = await send(method, url, body);
+            this.saving = false;
+            if (result.data) {
+                Object.assign(this, result.data);
+            } else {
+                this.toast(result.message, 'error');
+            }
+            return result;
         },
 
         // ---- Product form -----------------------------------------------
 
         openCreate() {
-            const next = Math.max(...this.products.map((p) => p.id)) + 1;
-            this.form = { ...EMPTY_PRODUCT, code: `PRD-${String(next).padStart(3, '0')}` };
-            this.touched = {};
-            this.formOpen = true;
+            const next = Math.max(0, ...this.products.map((p) => p.id)) + 1;
+            this.showForm({ ...EMPTY_PRODUCT, code: `PRD-${String(next).padStart(3, '0')}`, sizes: [newSize()] });
         },
 
         openEdit(p) {
-            this.form = { ...EMPTY_PRODUCT, ...p };
+            this.showForm({
+                ...EMPTY_PRODUCT,
+                ...p,
+                brand_id: p.brand_id ?? '',
+                has_sizes: this.hasSizes(p),
+                sizes: p.sizes.map((size) => ({ ...newSize(), ...size })),
+            });
+        },
+
+        showForm(form) {
+            this.form = form;
             this.touched = {};
+            this.serverErrors = {};
+            this.sizeInput = '';
             this.formOpen = true;
         },
 
-        generateBarcode() {
-            // EAN-13 with the 896 (Pakistan) prefix and a valid check digit.
-            const body = '8964' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
-            const sum = [...body].reduce((acc, d, i) => acc + Number(d) * (i % 2 ? 3 : 1), 0);
-            this.form.barcode = body + ((10 - (sum % 10)) % 10);
+        // ---- Sizes in the form --------------------------------------------
+
+        // Going back to a single stock count is only possible with one saved size left.
+        get canToggleSizes() {
+            return !this.form.has_sizes || this.form.sizes.filter((size) => size.id).length <= 1;
+        },
+
+        toggleSizes() {
+            if (!this.canToggleSizes) return;
+            const saved = this.form.sizes.find((size) => size.id);
+            this.form.has_sizes = !this.form.has_sizes;
+            this.serverErrors = {};
+            if (this.form.has_sizes) {
+                // Stock that is already counted stays in the list, to be given a size.
+                this.form.sizes = saved ? [saved] : [];
+                this.$nextTick(() => document.getElementById('pf-sizes')?.focus());
+            } else {
+                this.form.sizes = [saved ? { ...saved, name: '' } : newSize()];
+            }
+        },
+
+        addSizes() {
+            const taken = new Set(this.form.sizes.map((size) => size.name.trim().toLowerCase()));
+            for (const name of parseSizes(this.sizeInput)) {
+                if (taken.has(name.toLowerCase()) || this.form.sizes.length >= MAX_SIZES) continue;
+                taken.add(name.toLowerCase());
+                this.form.sizes.push(newSize(name));
+            }
+            this.sizeInput = '';
+            this.serverErrors = {};
+        },
+
+        removeSize(key) {
+            this.form.sizes = this.form.sizes.filter((size) => size.key !== key);
+            this.serverErrors = {};
+        },
+
+        get formStock() {
+            return this.form.sizes.reduce((sum, size) => sum + (size.id ? size.stock : Number(size.opening_stock) || 0), 0);
+        },
+
+        // First problem with one row of the size list.
+        sizeError(size, index) {
+            if (!this.touched._submit) return null;
+            return this.sizeProblem(size) ?? ['id', 'name', 'opening_stock', 'barcode'].map((field) => this.serverErrors[`sizes.${index}.${field}`]).find(Boolean) ?? null;
+        },
+
+        sizeProblem(size) {
+            const others = this.form.sizes.filter((s) => s.key !== size.key);
+            if (this.form.has_sizes) {
+                if (!size.name.trim()) return 'Enter the size.';
+                if (others.some((s) => same(s.name, size.name))) return 'This size is listed twice.';
+            }
+            const opening = Number(size.opening_stock);
+            if (!size.id && (opening < 0 || !Number.isInteger(opening))) return 'Stock must be a whole number.';
+            if (size.barcode?.trim()) {
+                if (!/^[A-Za-z0-9-]+$/.test(size.barcode.trim())) return 'Use only letters, numbers and dashes in the barcode.';
+                if (others.some((s) => same(s.barcode, size.barcode))) return 'This barcode is used twice.';
+                if (this.products.some((p) => p.id !== this.form.id && p.sizes.some((s) => same(s.barcode, size.barcode)))) return 'Another product already uses this barcode.';
+            }
+            return null;
         },
 
         get formMargin() {
@@ -231,9 +359,7 @@ export default function productsPage({ products, categories, brands, tab }) {
             if (!f.name.trim()) e.name = 'Enter the product name.';
             if (!f.code.trim()) e.code = 'Enter a product code.';
             else if (this.products.some((p) => p.code.toLowerCase() === f.code.trim().toLowerCase() && p.id !== f.id)) e.code = 'Another product already uses this code.';
-            if (f.barcode && this.products.some((p) => p.barcode === f.barcode && p.id !== f.id)) e.barcode = 'Another product already uses this barcode.';
             if (!f.category_id) e.category_id = 'Choose a category.';
-            if (!f.brand) e.brand = 'Choose a brand.';
             if (!(Number(f.purchase_price) > 0)) e.purchase_price = 'Enter the purchase cost.';
             if (!(Number(f.retail_price) > 0)) e.retail_price = 'Enter the retail price.';
             else if (Number(f.retail_price) < Number(f.purchase_price)) e.retail_price = 'Retail price is below the purchase cost.';
@@ -241,53 +367,95 @@ export default function productsPage({ products, categories, brands, tab }) {
                 if (Number(f.wholesale_price) > Number(f.retail_price)) e.wholesale_price = 'Wholesale should not be above retail.';
                 else if (Number(f.wholesale_price) < Number(f.purchase_price)) e.wholesale_price = 'Wholesale is below the purchase cost.';
             }
-            if (Number(f.min_stock) < 0) e.min_stock = 'Cannot be negative.';
+            if (!Number.isInteger(Number(f.retail_price))) e.retail_price ??= 'Use whole rupees.';
+            if (!Number.isInteger(Number(f.wholesale_price))) e.wholesale_price ??= 'Use whole rupees.';
+            if (f.min_stock === '' || Number(f.min_stock) < 0 || !Number.isInteger(Number(f.min_stock))) e.min_stock = 'Enter a whole number.';
+            if (!f.sizes.length) e.sizes = 'Add at least one size.';
+            else if (f.sizes.some((size) => this.sizeProblem(size))) e.sizes = 'Check the sizes marked in red.';
             return e;
         },
 
         error(field) {
-            return this.touched[field] || this.touched._submit ? this.formErrors[field] : null;
+            const problem = this.touched[field] || this.touched._submit ? this.formErrors[field] : null;
+            return problem ?? this.serverErrors[field] ?? null;
         },
 
-        save() {
+        async save() {
+            if (this.sizeInput.trim()) this.addSizes();
             this.touched._submit = true;
+            this.serverErrors = {};
             if (Object.keys(this.formErrors).length) return;
 
             const f = this.form;
-            const category = this.categories.find((c) => c.id === Number(f.category_id));
-            const record = {
-                ...f,
+            const body = {
+                name: f.name.trim(),
+                code: f.code,
                 category_id: Number(f.category_id),
-                category: category.name,
-                icon: category.icon,
-                tone: category.tone,
+                brand_id: Number(f.brand_id) || null,
                 purchase_price: Number(f.purchase_price),
                 retail_price: Number(f.retail_price),
-                wholesale_price: Number(f.wholesale_price) || Number(f.retail_price),
-                min_stock: Number(f.min_stock) || 0,
-                updated_at: new Date().toISOString(),
+                wholesale_price: Number(f.wholesale_price) || null,
+                min_stock: Number(f.min_stock),
+                is_active: f.is_active,
+                sizes: f.sizes.map((size) => ({
+                    ...(size.id ? { id: size.id } : { opening_stock: Number(size.opening_stock) || 0 }),
+                    name: size.name.trim(),
+                    barcode: size.barcode?.trim(),
+                })),
             };
 
-            if (f.id) {
-                Object.assign(this.product(f.id), record);
-                this.toast(`${record.name} updated.`);
-            } else {
-                record.id = Math.max(...this.products.map((p) => p.id)) + 1;
-                record.stock = Number(f.opening_stock) || 0;
-                this.products.unshift(record);
+            const { data, errors } = f.id ? await this.submit('PUT', `/products/${f.id}`, body) : await this.submit('POST', '/products', body);
+            if (!data) {
+                this.serverErrors = errors;
+                return;
+            }
+
+            if (!f.id) {
+                // Show the new product at the top.
                 this.resetFilters();
-                this.sortKey = 'updated_at';
+                this.sortKey = 'id';
                 this.sortDir = 'desc';
                 this.page = 1;
-                this.toast(`${record.name} added to the catalogue.`);
             }
             this.formOpen = false;
+            this.toast(f.id ? `${body.name} updated.` : `${body.name} added to the catalogue.`);
+        },
+
+        // ---- Barcode labels -------------------------------------------------
+
+        openLabels(ids) {
+            this.labels.rows = this.products
+                .filter((p) => ids.includes(p.id))
+                .flatMap((p) => p.sizes.map((size) => ({ id: size.id, name: p.name, size: size.name, barcode: size.barcode, price: p.retail_price, copies: size.stock })));
+            this.labels.open = true;
+        },
+
+        labelCopies(row) {
+            return Math.max(0, Math.floor(Number(row.copies) || 0));
+        },
+
+        get labelCount() {
+            return this.labels.rows.reduce((sum, row) => sum + this.labelCopies(row), 0);
+        },
+
+        async printLabels() {
+            const sheet = [];
+            for (const row of this.labels.rows.filter((row) => this.labelCopies(row))) {
+                const svg = await barcodeSvg(row.barcode);
+                for (let i = 0; i < this.labelCopies(row); i++) sheet.push({ ...row, svg, key: `${row.id}-${i}` });
+            }
+            this.labelSheet = sheet;
+            this.$nextTick(() => printLabels(this.labels.paper));
         },
 
         // ---- Categories and brands --------------------------------------
 
         categoryName(id) {
             return this.categories.find((c) => c.id === id)?.name ?? '—';
+        },
+
+        shareOf(brand) {
+            return this.products.length ? (this.countIn('brand_id', brand.id) / this.products.length) * 100 : 0;
         },
 
         countIn(field, value) {
@@ -299,18 +467,16 @@ export default function productsPage({ products, categories, brands, tab }) {
         },
 
         openCategory(c = null) {
-            this.catForm = c ? { ...c } : { id: null, name: '', icon: 'tag', tone: 'zinc' };
+            this.catForm = c ? { ...c } : { id: null, name: '', icon: 'tag' };
             this.catOpen = true;
         },
 
-        saveCategory() {
+        async saveCategory() {
+            const { id, icon } = this.catForm;
             const name = this.catForm.name.trim();
             if (!name || this.categoryExists) return;
-            if (this.catForm.id) {
-                Object.assign(this.categories.find((c) => c.id === this.catForm.id), { ...this.catForm, name });
-            } else {
-                this.categories.push({ ...this.catForm, name, id: Math.max(...this.categories.map((c) => c.id)) + 1 });
-            }
+            const { data } = id ? await this.submit('PUT', `/categories/${id}`, { name, icon }) : await this.submit('POST', '/categories', { name, icon });
+            if (!data) return;
             this.toast(`Category “${name}” saved.`);
             this.catOpen = false;
         },
@@ -321,7 +487,7 @@ export default function productsPage({ products, categories, brands, tab }) {
         },
 
         get brandsByUsage() {
-            return [...this.brands].sort((x, y) => this.countIn('brand', y.name) - this.countIn('brand', x.name) || x.name.localeCompare(y.name));
+            return [...this.brands].sort((x, y) => this.countIn('brand_id', y.id) - this.countIn('brand_id', x.id) || x.name.localeCompare(y.name));
         },
 
         openBrand(b = null) {
@@ -334,16 +500,13 @@ export default function productsPage({ products, categories, brands, tab }) {
             return this.brands.some((b) => b.name.toLowerCase() === name && b.id !== this.brandForm.id);
         },
 
-        saveBrand() {
+        async saveBrand() {
+            const { id } = this.brandForm;
             const name = this.brandForm.name.trim();
             if (!name || this.brandExists) return;
-            if (this.brandForm.id) {
-                const brand = this.brands.find((b) => b.id === this.brandForm.id);
-                for (const p of this.products) if (p.brand === brand.name) p.brand = name;
-                Object.assign(brand, { ...this.brandForm, name });
-            } else {
-                this.brands.push({ ...this.brandForm, name, id: Math.max(...this.brands.map((b) => b.id)) + 1 });
-            }
+            const body = { name, country: this.brandForm.country?.trim() || null };
+            const { data } = id ? await this.submit('PUT', `/brands/${id}`, body) : await this.submit('POST', '/brands', body);
+            if (!data) return;
             this.toast(`Brand “${name}” saved.`);
             this.brandOpen = false;
         },
@@ -352,10 +515,10 @@ export default function productsPage({ products, categories, brands, tab }) {
             this.deleteTarget = { kind, item };
         },
 
-        confirmDelete() {
+        async confirmDelete() {
             const { kind, item } = this.deleteTarget;
-            if (kind === 'category') this.categories = this.categories.filter((c) => c.id !== item.id);
-            else this.brands = this.brands.filter((b) => b.id !== item.id);
+            const { data } = await this.submit('DELETE', `/${kind === 'category' ? 'categories' : 'brands'}/${item.id}`);
+            if (!data) return;
             this.toast(`${kind === 'category' ? 'Category' : 'Brand'} “${item.name}” deleted.`);
             this.deleteTarget = null;
         },

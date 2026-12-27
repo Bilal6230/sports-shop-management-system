@@ -9,7 +9,8 @@ The client approved the screens, so each module is now moving from dummy data to
 | Phase | Module | Status |
 | --- | --- | --- |
 | B1 | Login, staff accounts, roles and permissions, activity log, My account | Live |
-| Next | Shop settings, products and stock, purchases, sales, expenses, cash, reports | Still on dummy data from `app/Demo` |
+| B2 | Products with sizes, categories, brands, stock and adjustments, barcode labels | Live |
+| Next | Shop settings, purchases, POS, sales, expenses, cash, reports | Still on dummy data from `app/Demo` |
 
 ### Screens (Stage A)
 
@@ -33,14 +34,14 @@ composer install
 npm install
 cp .env.example .env
 php artisan key:generate
-php artisan migrate --seed   # creates the tables and the test accounts
+php artisan migrate --seed   # creates the tables, test accounts and sample products
 npm run build                # or `npm run dev` while working on the UI
 php artisan serve
 ```
 
 Open http://127.0.0.1:8000. MySQL must be running (start it in Laragon). `migrate` offers to create the `sports_shop` database if it doesn't exist.
 
-The seeder adds test accounts, all with the password `password`: `owner`, `imran` (manager), `ali` and `sana` (cashiers), and `usman` (deactivated). It only does this when `APP_ENV=local`.
+The seeder adds test accounts, all with the password `password`: `owner`, `imran` (manager), `ali` and `sana` (cashiers), and `usman` (deactivated). It also adds 25 sample products if there are none yet. It only does this when `APP_ENV=local`.
 
 ### Setting up the real shop
 
@@ -52,6 +53,13 @@ php artisan shop:create-owner   # asks for the owner's name, username and passwo
 ```
 
 The owner adds everyone else in Staff Management.
+
+## Products and stock
+
+- Prices and the average cost belong to a product. Stock and the barcode belong to each of its sizes (`product_sizes`). A product without sizes has one row with an empty name.
+- Change stock only with `ProductSize::moveStock()` or `countStock()`. They lock the row, refuse to go below zero and write a `stock_movements` row, so the stock always matches its history.
+- Every size without a barcode gets an EAN-13 number starting with 20, the range kept for use inside a shop. Labels print from Products, on a 50 × 25 mm or 40 × 30 mm roll or on A4.
+- Until Purchases is live, the cost is the one typed in on the product. Purchases will then keep it as a weighted average.
 
 ## Staff roles
 

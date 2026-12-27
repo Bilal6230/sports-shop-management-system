@@ -1,10 +1,12 @@
 /**
  * Inventory page: stock overview, stock adjustments and movement history.
  *
- * Stage A: runs in the browser on dummy data and nothing is saved. In Stage B
- * an adjustment posts to the server, which writes one `stock_movements` row
- * and updates the product's stock in the same transaction.
+ * Stock is counted per size, so every item in the list is one size of a
+ * product. An adjustment is saved on the server, which writes the movement and
+ * the new stock together and answers with the fresh lists.
  */
+import { downloadCsv, send } from './helpers';
+
 const PAGE_SIZE = 12;
 
 const TONES = {
@@ -34,12 +36,12 @@ export const REASONS = [
     { type: 'count', label: 'Stock count', hint: 'Set to the counted quantity', icon: 'list-checks', sign: 0 },
 ];
 
-const RANGES = { today: 0, '7d': 7, '30d': 30, all: null };
+const RANGES = { today: 0, '7d': 7, '30d': 30, '90d': 90 };
 
-export default function inventoryPage({ products, categories, movements, types, tab, stockFilter }) {
+export default function inventoryPage({ items, categories, movements, types, tab, stockFilter }) {
     return {
         tab,
-        products,
+        items,
         categories,
         movements,
         types,
@@ -62,15 +64,18 @@ export default function inventoryPage({ products, categories, movements, types, 
 
         // Product history drawer
         drawerId: null,
+        drawerMovements: [],
 
         // Adjust stock popup
         adjustOpen: false,
-        adjust: { product_id: '', type: 'damaged', quantity: 1, counted: '', note: '' },
+        adjust: { item_id: '', type: 'damaged', quantity: 1, counted: '', note: '' },
         adjustTouched: false,
+        serverErrors: {},
+        saving: false,
         productQuery: '',
 
         init() {
-            setTimeout(() => (this.loading = false), 450);
+            this.loading = false;
             this.$watch('tab', (value) => {
                 const url = new URL(window.location);
                 url.searchParams.delete('stock');
@@ -84,7 +89,7 @@ export default function inventoryPage({ products, categories, movements, types, 
         // ---- Summary ----------------------------------------------------
 
         get totals() {
-            const list = this.products;
+            const list = this.items;
             return {
                 units: list.reduce((s, p) => s + p.stock, 0),
                 cost: list.reduce((s, p) => s + p.stock * p.purchase_price, 0),
@@ -93,7 +98,7 @@ export default function inventoryPage({ products, categories, movements, types, 
                 out: list.filter((p) => this.status(p) === 'out').length,
                 lossValue: this.movements
                     .filter((m) => ['damaged', 'lost'].includes(m.type) && this.daysAgo(m.created_at) < 30)
-                    .reduce((s, m) => s + Math.abs(m.quantity) * (this.product(m.product_id)?.purchase_price ?? 0), 0),
+                    .reduce((s, m) => s - m.quantity * m.unit_cost, 0),
                 lossUnits: this.movements.filter((m) => ['damaged', 'lost'].includes(m.type) && this.daysAgo(m.created_at) < 30).reduce((s, m) => s - m.quantity, 0),
             };
         },
@@ -121,18 +126,14 @@ export default function inventoryPage({ products, categories, movements, types, 
             return Math.min(100, (p.stock / Math.max(1, p.min_stock * 3)) * 100);
         },
 
-        lastMovement(p) {
-            return this.movements.find((m) => m.product_id === p.id);
-        },
-
         get filtered() {
             const q = this.search.trim().toLowerCase();
             const rank = { out: 0, low: 1, available: 2 };
-            const list = this.products.filter((p) => {
+            const list = this.items.filter((p) => {
                 if (this.filterCategory && p.category_id !== Number(this.filterCategory)) return false;
                 if (this.filterStock && this.status(p) !== this.filterStock) return false;
                 if (!q) return true;
-                return [p.name, p.code, p.barcode, p.brand, p.category].some((v) => String(v).toLowerCase().includes(q));
+                return [p.name, p.size, p.code, p.barcode, p.brand, p.category].some((v) => String(v).toLowerCase().includes(q));
             });
 
             const dir = this.sortDir === 'asc' ? 1 : -1;
@@ -140,7 +141,7 @@ export default function inventoryPage({ products, categories, movements, types, 
                 ({
                     status: rank[this.status(p)] * 10000 + p.stock,
                     value: p.stock * p.purchase_price,
-                    moved: this.lastMovement(p)?.created_at ?? '',
+                    moved: p.last_movement?.created_at ?? '',
                 })[this.sortKey] ?? p[this.sortKey];
 
             return list.sort((a, b) => {
@@ -184,14 +185,14 @@ export default function inventoryPage({ products, categories, movements, types, 
         },
 
         get reorderList() {
-            return this.products.filter((p) => p.is_active && this.status(p) !== 'available');
+            return this.items.filter((p) => p.is_active && this.status(p) !== 'available');
         },
 
         exportStock() {
-            const header = ['Code', 'Product', 'Category', 'Brand', 'Available', 'Min stock', 'Status', 'Cost value', 'Retail value'];
-            const rows = this.filtered.map((p) => [p.code, p.name, p.category, p.brand, p.stock, p.min_stock, this.statusLabel(p), p.stock * p.purchase_price, p.stock * p.retail_price]);
-            this.download('stock.csv', [header, ...rows]);
-            this.toast(`Exported ${rows.length} products.`);
+            const header = ['Code', 'Product', 'Size', 'Category', 'Brand', 'Available', 'Min stock', 'Status', 'Cost value', 'Retail value'];
+            const rows = this.filtered.map((p) => [p.code, p.name, p.size, p.category, p.brand, p.stock, p.min_stock, this.statusLabel(p), p.stock * p.purchase_price, p.stock * p.retail_price]);
+            downloadCsv('stock.csv', [header, ...rows]);
+            this.toast(`Exported ${rows.length} items.`);
         },
 
         // ---- Movement history -------------------------------------------
@@ -201,10 +202,9 @@ export default function inventoryPage({ products, categories, movements, types, 
             const days = RANGES[this.mRange];
             return this.movements.filter((m) => {
                 if (this.mType && m.type !== this.mType) return false;
-                if (days !== null && this.daysAgo(m.created_at) > days) return false;
+                if (this.daysAgo(m.created_at) > days) return false;
                 if (!q) return true;
-                const p = this.product(m.product_id);
-                return [p?.name, p?.code, m.reference, m.note, m.user].some((v) => v && String(v).toLowerCase().includes(q));
+                return [m.name, m.size, m.code, m.reference, m.note, m.user].some((v) => v && String(v).toLowerCase().includes(q));
             });
         },
 
@@ -227,60 +227,70 @@ export default function inventoryPage({ products, categories, movements, types, 
         resetMovementFilters() {
             this.mSearch = '';
             this.mType = '';
-            this.mRange = 'all';
+            this.mRange = '90d';
         },
 
         exportMovements() {
-            const header = ['Date', 'Product', 'Code', 'Type', 'Reference', 'Change', 'Balance', 'By', 'Note'];
-            const rows = this.filteredMovements.map((m) => {
-                const p = this.product(m.product_id);
-                return [new Date(m.created_at).toLocaleString('en-PK'), p.name, p.code, this.typeLabel(m.type), m.reference, m.quantity, m.balance_after, m.user, m.note ?? ''];
-            });
-            this.download('stock-movements.csv', [header, ...rows]);
+            const header = ['Date', 'Product', 'Size', 'Code', 'Type', 'Reference', 'Change', 'Balance', 'By', 'Note'];
+            const rows = this.filteredMovements.map((m) => [new Date(m.created_at).toLocaleString('en-PK'), m.name, m.size, m.code, this.typeLabel(m.type), m.reference, m.quantity, m.balance_after, m.user, m.note]);
+            downloadCsv('stock-movements.csv', [header, ...rows]);
             this.toast(`Exported ${rows.length} movements.`);
         },
 
         // ---- Product drawer ---------------------------------------------
 
         get drawerProduct() {
-            return this.drawerId ? this.product(this.drawerId) : null;
-        },
-
-        get drawerMovements() {
-            return this.movements.filter((m) => m.product_id === this.drawerId);
+            return this.drawerId ? this.item(this.drawerId) : null;
         },
 
         get drawerStats() {
-            const recent = this.drawerMovements.filter((m) => this.daysAgo(m.created_at) < 30);
+            const recent = this.movements.filter((m) => m.item_id === this.drawerId && this.daysAgo(m.created_at) < 30);
             const sum = (types) => recent.filter((m) => types.includes(m.type)).reduce((s, m) => s + Math.abs(m.quantity), 0);
-            return { sold: sum(['sale']), received: sum(['purchase', 'return']), lost: sum(['damaged', 'lost']) };
+            return { sold: sum(['sale']), received: sum(['opening', 'purchase', 'return']), lost: sum(['damaged', 'lost']) };
         },
 
+        // A size that was removed from its product has no drawer.
         openDrawer(p) {
+            if (!p) return;
             this.drawerId = p.id;
+            this.drawerMovements = this.movements.filter((m) => m.item_id === p.id);
+            this.loadHistory();
+        },
+
+        // The page only has recent movements, so get this item's older ones too.
+        async loadHistory() {
+            const id = this.drawerId;
+            const { data, message } = await send('GET', `/inventory/${id}/history`);
+            if (this.drawerId !== id) return;
+            data ? (this.drawerMovements = data.movements) : this.toast(message, 'error');
         },
 
         // ---- Adjust stock -----------------------------------------------
 
         openAdjust(p = null, type = 'damaged') {
-            this.adjust = { product_id: p ? p.id : '', type, quantity: 1, counted: p ? p.stock : '', note: '' };
+            this.adjust = { item_id: p ? p.id : '', type, quantity: 1, counted: p ? p.stock : '', note: '' };
             this.productQuery = '';
             this.adjustTouched = false;
+            this.serverErrors = {};
             this.adjustOpen = true;
         },
 
         get adjustProduct() {
-            return this.adjust.product_id ? this.product(Number(this.adjust.product_id)) : null;
+            return this.adjust.item_id ? this.item(Number(this.adjust.item_id)) : null;
         },
 
         get productMatches() {
             const q = this.productQuery.trim().toLowerCase();
             if (!q) return [];
-            return this.products.filter((p) => [p.name, p.code, p.barcode].some((v) => String(v).toLowerCase().includes(q))).slice(0, 6);
+            const scanned = this.items.filter((p) => p.barcode.toLowerCase() === q);
+            if (scanned.length) return scanned;
+            // Every word must match, so "running 42" finds that size.
+            const words = q.split(/\s+/);
+            return this.items.filter((p) => words.every((word) => `${p.name} ${p.size} ${p.code} ${p.barcode}`.toLowerCase().includes(word))).slice(0, 8);
         },
 
         pickProduct(p) {
-            this.adjust.product_id = p.id;
+            this.adjust.item_id = p.id;
             this.adjust.counted = p.stock;
             this.productQuery = '';
         },
@@ -315,35 +325,48 @@ export default function inventoryPage({ products, categories, movements, types, 
         },
 
         adjustError(field) {
-            return this.adjustTouched ? this.adjustErrors[field] : null;
+            return this.adjustTouched ? (this.adjustErrors[field] ?? this.serverErrors[field] ?? null) : null;
         },
 
-        saveAdjust() {
+        async saveAdjust() {
             this.adjustTouched = true;
-            if (Object.keys(this.adjustErrors).length) return;
+            this.serverErrors = {};
+            if (this.saving || Object.keys(this.adjustErrors).length) return;
 
-            const p = this.adjustProduct;
-            const change = this.adjustChange;
-            p.stock += change;
-            this.movements.unshift({
-                id: Math.max(...this.movements.map((m) => m.id)) + 1,
-                product_id: p.id,
-                type: this.adjust.type,
-                quantity: change,
-                balance_after: p.stock,
-                reference: `ADJ-${String(this.movements.filter((m) => m.reference.startsWith('ADJ')).length + 53).padStart(4, '0')}`,
-                note: this.adjust.note.trim() || null,
-                user: 'Owner',
-                created_at: new Date().toISOString(),
+            const { item_id, type, quantity, counted, note } = this.adjust;
+            this.saving = true;
+            const { data, errors, message } = await send('POST', '/inventory/adjustments', {
+                size_id: Number(item_id),
+                type,
+                quantity: Number(type === 'count' ? counted : quantity),
+                note: note.trim(),
             });
-            this.toast(`${p.name}: stock ${change > 0 ? 'increased' : 'reduced'} by ${Math.abs(change)}. Now ${p.stock}.`);
+            this.saving = false;
+            if (!data) {
+                this.serverErrors = errors;
+                this.toast(message, 'error');
+                return;
+            }
+
+            Object.assign(this, data);
+            if (this.drawerId) this.loadHistory();
             this.adjustOpen = false;
+            const p = this.item(Number(item_id));
+            this.toast(`${this.fullName(p)}: ${p.stock} now in stock.`);
         },
 
         // ---- Helpers ----------------------------------------------------
 
-        product(id) {
-            return this.products.find((p) => p.id === id);
+        item(id) {
+            return this.items.find((p) => p.id === id);
+        },
+
+        fullName(p) {
+            return p.size ? `${p.name}, size ${p.size}` : p.name;
+        },
+
+        get productCount() {
+            return new Set(this.items.map((p) => p.product_id)).size;
         },
 
         typeLabel(type) {
@@ -386,14 +409,6 @@ export default function inventoryPage({ products, categories, movements, types, 
 
         rs(amount) {
             return 'Rs. ' + Math.round(amount).toLocaleString('en-PK');
-        },
-
-        download(name, rows) {
-            const csv = rows.map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n');
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-            link.download = name;
-            link.click();
         },
 
         toast(message, type = 'success') {

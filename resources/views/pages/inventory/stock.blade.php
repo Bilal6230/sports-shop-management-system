@@ -3,10 +3,12 @@
     <div x-show="! loading && reorderList.length" x-cloak class="flex flex-col gap-3 rounded-(--radius-card) border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center dark:border-amber-500/20 dark:bg-amber-500/5">
         <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"><x-icon name="truck" class="size-5" /></span>
         <div class="min-w-0 flex-1">
-            <p class="text-sm font-semibold text-amber-950 dark:text-amber-100"><span x-text="reorderList.length"></span> products need reordering</p>
-            <p class="mt-0.5 truncate text-sm text-amber-800/80 dark:text-amber-200/70" x-text="reorderList.slice(0, 4).map(p => p.name).join(', ') + (reorderList.length > 4 ? ' and ' + (reorderList.length - 4) + ' more' : '')"></p>
+            <p class="text-sm font-semibold text-amber-950 dark:text-amber-100"><span x-text="reorderList.length"></span> <span x-text="reorderList.length === 1 ? 'item needs' : 'items need'"></span> reordering</p>
+            <p class="mt-0.5 truncate text-sm text-amber-800/80 dark:text-amber-200/70" x-text="reorderList.slice(0, 4).map(fullName).join(', ') + (reorderList.length > 4 ? ' and ' + (reorderList.length - 4) + ' more' : '')"></p>
         </div>
-        <x-ui.button variant="secondary" size="sm" :href="route('purchases')" icon="plus">Record a purchase</x-ui.button>
+        @can('purchases.manage')
+            <x-ui.button variant="secondary" size="sm" :href="route('purchases')" icon="plus">Record a purchase</x-ui.button>
+        @endcan
     </div>
 
     <div class="card overflow-hidden">
@@ -14,7 +16,7 @@
         <div class="flex flex-col gap-3 border-b border-zinc-100 p-4 lg:flex-row lg:items-center dark:border-zinc-800">
             <div class="relative flex-1 lg:max-w-xs">
                 <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
-                <input type="search" x-model.debounce.150ms="search" placeholder="Search product, code, barcode" class="field pl-9" aria-label="Search stock">
+                <input type="search" x-model.debounce.150ms="search" placeholder="Search product, size, barcode" class="field pl-9" aria-label="Search stock">
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <div class="relative">
@@ -44,7 +46,7 @@
                             <x-ui.dynamic-icon expr="p.icon" :names="$categoryIcons" class="size-5" />
                         </span>
                         <span class="min-w-0 flex-1">
-                            <span class="block truncate text-sm font-medium text-zinc-900 dark:text-white" x-text="p.name"></span>
+                            <span class="flex items-center text-sm font-medium text-zinc-900 dark:text-white"><span class="truncate" x-text="p.name"></span><span x-show="p.size" class="tabular ml-1.5 shrink-0 rounded-md bg-zinc-100 px-1.5 py-px text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" x-text="p.size"></span></span>
                             <span class="tabular block truncate text-xs text-zinc-500 dark:text-zinc-400"><span x-text="p.code"></span> · min <span x-text="p.min_stock"></span></span>
                         </span>
                         <span class="shrink-0 text-right">
@@ -90,8 +92,8 @@
                                         <x-ui.dynamic-icon expr="p.icon" :names="$categoryIcons" class="size-5" />
                                     </span>
                                     <span>
-                                        <span class="block max-w-[260px] truncate font-medium text-zinc-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400" x-text="p.name"></span>
-                                        <span class="tabular block text-xs text-zinc-500 dark:text-zinc-400"><span x-text="p.code"></span> · <span x-text="p.brand"></span><span x-show="! p.is_active" class="text-zinc-400"> · inactive</span></span>
+                                        <span class="flex max-w-[300px] items-center font-medium text-zinc-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400"><span class="truncate" x-text="p.name"></span><span x-show="p.size" class="tabular ml-1.5 shrink-0 rounded-md bg-zinc-100 px-1.5 py-px text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" x-text="p.size"></span></span>
+                                        <span class="tabular block text-xs text-zinc-500 dark:text-zinc-400"><span x-text="p.code"></span><span x-show="p.brand" x-text="' · ' + p.brand"></span><span x-show="! p.is_active" class="text-zinc-400"> · inactive</span></span>
                                     </span>
                                 </button>
                             </td>
@@ -109,10 +111,10 @@
                             </td>
                             <td class="tabular px-3 py-3 text-right text-zinc-700 dark:text-zinc-300" x-text="rs(p.stock * p.purchase_price)"></td>
                             <td class="px-3 py-3">
-                                <template x-if="lastMovement(p)">
+                                <template x-if="p.last_movement">
                                     <div>
-                                        <p class="text-zinc-700 dark:text-zinc-300"><span x-text="typeLabel(lastMovement(p).type)"></span> <span class="tabular font-medium" x-bind:class="lastMovement(p).quantity > 0 ? 'text-brand-700 dark:text-brand-400' : 'text-zinc-500'" x-text="signed(lastMovement(p).quantity)"></span></p>
-                                        <p class="text-xs text-zinc-400" x-text="ago(lastMovement(p).created_at)"></p>
+                                        <p class="text-zinc-700 dark:text-zinc-300"><span x-text="typeLabel(p.last_movement.type)"></span> <span class="tabular font-medium" x-bind:class="p.last_movement.quantity > 0 ? 'text-brand-700 dark:text-brand-400' : 'text-zinc-500'" x-text="signed(p.last_movement.quantity)"></span></p>
+                                        <p class="text-xs text-zinc-400" x-text="ago(p.last_movement.created_at)"></p>
                                     </div>
                                 </template>
                             </td>
@@ -133,7 +135,15 @@
             </table>
         </div>
 
-        <div x-show="! loading && ! filtered.length" x-cloak>
+        <div x-show="! items.length" x-cloak>
+            <x-ui.empty-state icon="boxes" title="No stock yet" description="Stock appears here once you add products with their opening stock.">
+                @can('products.manage')
+                    <x-ui.button icon="plus" :href="route('products')">Go to Products</x-ui.button>
+                @endcan
+            </x-ui.empty-state>
+        </div>
+
+        <div x-show="items.length && ! filtered.length" x-cloak>
             <x-ui.empty-state icon="search" title="No products match" description="Try a different search or clear the filters to see all stock.">
                 <x-ui.button variant="secondary" x-on:click="resetFilters()">Clear filters</x-ui.button>
             </x-ui.empty-state>

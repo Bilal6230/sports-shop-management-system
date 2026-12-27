@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * Test accounts for development. Never seeds a real shop: create its owner
+ * Test accounts and sample products for development. Never seeds a real shop: create its owner
  * with `php artisan shop:create-owner` instead.
  */
 class DatabaseSeeder extends Seeder
@@ -25,7 +25,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         if (! app()->environment('local', 'testing')) {
-            $this->command?->warn('Test accounts are only created when APP_ENV is local. Run "php artisan shop:create-owner" for a real shop.');
+            $this->command?->warn('Test data is only created when APP_ENV is local. Run "php artisan shop:create-owner" for a real shop.');
 
             return;
         }
@@ -41,5 +41,7 @@ class DatabaseSeeder extends Seeder
                 'is_active' => $active,
             ]);
         }
+
+        $this->call(SampleProductsSeeder::class);
     }
 }

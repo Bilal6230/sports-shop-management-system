@@ -11,21 +11,21 @@
                             <x-ui.dynamic-icon expr="adjustProduct.icon" :names="$categoryIcons" class="size-5" />
                         </span>
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-zinc-900 dark:text-white" x-text="adjustProduct.name"></p>
+                            <p class="flex items-center text-sm font-medium text-zinc-900 dark:text-white"><span class="truncate" x-text="adjustProduct.name"></span><span x-show="adjustProduct.size" class="tabular ml-1.5 shrink-0 rounded-md bg-zinc-100 px-1.5 py-px text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" x-text="adjustProduct.size"></span></p>
                             <p class="tabular text-xs text-zinc-500"><span x-text="adjustProduct.code"></span> · <span x-text="adjustProduct.stock"></span> in stock</p>
                         </div>
-                        <x-ui.button variant="ghost" size="sm" x-on:click="adjust.product_id = ''; $nextTick(() => $refs.adjSearch?.focus())">Change</x-ui.button>
+                        <x-ui.button variant="ghost" size="sm" x-on:click="adjust.item_id = ''; $nextTick(() => $refs.adjSearch?.focus())">Change</x-ui.button>
                     </div>
                 </template>
                 <div x-show="! adjustProduct" class="relative">
                     <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
-                    <input id="adj-product" x-ref="adjSearch" x-model="productQuery" autocomplete="off" class="field pl-9" placeholder="Search by name or code, or scan a barcode" x-bind:class="adjustError('product') && 'border-red-400'"
+                    <input id="adj-product" x-ref="adjSearch" x-model="productQuery" autocomplete="off" class="field pl-9" placeholder="Search by name and size, or scan a barcode" x-bind:class="adjustError('product') && 'border-red-400'"
                         x-on:keydown.enter.prevent="productMatches[0] && pickProduct(productMatches[0])">
                     <ul x-show="productMatches.length" class="absolute inset-x-0 z-10 mt-1 overflow-hidden rounded-xl bg-white p-1 shadow-(--shadow-pop) ring-1 ring-zinc-900/5 dark:bg-zinc-800 dark:ring-white/10">
                         <template x-for="p in productMatches" :key="p.id">
                             <li>
                                 <button type="button" x-on:click="pickProduct(p)" class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-700/50">
-                                    <span class="min-w-0"><span class="block truncate font-medium" x-text="p.name"></span><span class="tabular text-xs text-zinc-500" x-text="p.code"></span></span>
+                                    <span class="min-w-0"><span class="flex items-center font-medium"><span class="truncate" x-text="p.name"></span><span x-show="p.size" class="tabular ml-1.5 shrink-0 rounded-md bg-zinc-100 px-1.5 py-px text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" x-text="p.size"></span></span><span class="tabular text-xs text-zinc-500" x-text="p.code"></span></span>
                                     <span class="tabular shrink-0 text-xs text-zinc-500" x-text="p.stock + ' in stock'"></span>
                                 </button>
                             </li>
@@ -94,7 +94,7 @@
 
         <div class="flex items-center justify-end gap-2 border-t border-zinc-100 px-6 py-4 dark:border-zinc-800">
             <x-ui.button variant="secondary" x-on:click="adjustOpen = false">Cancel</x-ui.button>
-            <x-ui.button type="submit">Save adjustment</x-ui.button>
+            <x-ui.button type="submit" x-bind:disabled="saving">Save adjustment</x-ui.button>
         </div>
     </form>
 </x-ui.modal>

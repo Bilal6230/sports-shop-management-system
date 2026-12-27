@@ -1,4 +1,4 @@
-@php($typeIcons = ['shopping-cart', 'badge-percent', 'rotate-ccw', 'boxes', 'truck', 'wallet', 'log-in', 'shield-alert', 'users', 'settings'])
+@php($typeIcons = ['package', 'shopping-cart', 'badge-percent', 'rotate-ccw', 'boxes', 'truck', 'wallet', 'log-in', 'shield-alert', 'users', 'settings'])
 <div class="card min-w-0 overflow-hidden">
     <div class="flex flex-col gap-3 border-b border-zinc-100 p-4 sm:flex-row sm:items-center dark:border-zinc-800">
         <div class="flex flex-wrap items-center gap-2">

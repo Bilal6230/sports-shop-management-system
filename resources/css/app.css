@@ -145,3 +145,91 @@
         inset: 0 auto auto 0;
     }
 }
+
+/*
+ * Label printing: everything else is taken out of the page, not just hidden,
+ * so a label roll doesn't feed blank labels.
+ */
+#label-sheet {
+    display: none;
+}
+
+@media print {
+    body.printing-labels {
+        height: auto;
+        background: white;
+    }
+
+    body.printing-labels > *:not(#label-sheet) {
+        display: none !important;
+    }
+
+    body.printing-labels > #label-sheet,
+    body.printing-labels > #label-sheet * {
+        visibility: visible !important;
+    }
+
+    body.printing-labels > #label-sheet {
+        display: block;
+    }
+
+    body.printing-labels > #label-sheet[data-paper='a4'] {
+        display: grid;
+        grid-template-columns: repeat(3, 62mm);
+        gap: 2mm;
+    }
+}
+
+.label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 1mm 2mm;
+    font-size: 7pt;
+    line-height: 1.2;
+    text-align: center;
+    color: black;
+    break-inside: avoid;
+}
+
+.label > p {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 95 bars of 3 dots each on a 203 dpi label printer, which keeps the edges sharp. */
+.label svg {
+    display: block;
+    width: 35.7mm;
+    height: 9mm;
+}
+
+[data-paper='roll-50x25'] .label {
+    width: 50mm;
+    height: 25mm;
+}
+
+/* Too narrow for 3 dots, so 2, which leaves the blank edges a scanner needs. */
+[data-paper='roll-40x30'] .label {
+    width: 40mm;
+    height: 30mm;
+}
+
+[data-paper='roll-40x30'] .label svg {
+    width: 23.8mm;
+    height: 11mm;
+}
+
+[data-paper='a4'] .label {
+    width: 62mm;
+    height: 30mm;
+    border: 0.2mm dashed #a1a1aa;
+}
+
+[data-paper^='roll'] .label:not(:last-of-type) {
+    break-after: page;
+}

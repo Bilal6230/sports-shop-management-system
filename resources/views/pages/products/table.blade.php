@@ -17,7 +17,7 @@
             <div class="relative">
                 <select x-model="filterBrand" class="field h-10 w-auto appearance-none py-0 pr-8" aria-label="Brand">
                     <option value="">All brands</option>
-                    <template x-for="b in brands" :key="b.id"><option x-bind:value="b.name" x-text="b.name"></option></template>
+                    <template x-for="b in brands" :key="b.id"><option x-bind:value="b.id" x-text="b.name"></option></template>
                 </select>
                 <x-icon name="chevron-down" class="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-zinc-400" />
             </div>
@@ -46,7 +46,7 @@
         <div class="relative hidden md:block lg:ml-auto" x-data="{ open: false }" x-on:click.outside="open = false">
             <x-ui.button variant="secondary" icon="columns-3" x-on:click="open = ! open">Columns</x-ui.button>
             <div x-show="open" x-cloak x-transition.origin.top.right class="absolute right-0 z-20 mt-2 w-52 rounded-xl bg-white p-1.5 shadow-(--shadow-pop) ring-1 ring-zinc-900/5 dark:bg-zinc-900 dark:ring-white/10">
-                @foreach (['category' => 'Category', 'brand' => 'Brand', 'barcode' => 'Barcode', 'purchase' => 'Purchase price', 'wholesale' => 'Wholesale price', 'margin' => 'Margin', 'stock' => 'Stock'] as $key => $label)
+                @foreach (['category' => 'Category', 'brand' => 'Brand', 'purchase' => 'Purchase price', 'wholesale' => 'Wholesale price', 'margin' => 'Margin', 'stock' => 'Stock'] as $key => $label)
                     <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800">
                         <input type="checkbox" x-model="columns.{{ $key }}" class="size-4 rounded accent-brand-600"> {{ $label }}
                     </label>
@@ -58,7 +58,8 @@
     {{-- Bulk actions --}}
     <div x-show="selected.length" x-cloak x-transition class="flex items-center gap-3 border-b border-brand-100 bg-brand-50/70 px-4 py-2.5 text-sm dark:border-brand-500/20 dark:bg-brand-500/10">
         <span class="font-medium text-brand-900 dark:text-brand-200"><span class="tabular" x-text="selected.length"></span> selected</span>
-        <div class="ml-auto flex gap-2">
+        <div class="ml-auto flex flex-wrap justify-end gap-2">
+            <x-ui.button variant="secondary" size="sm" icon="scan-barcode" x-on:click="openLabels(selected)">Print labels</x-ui.button>
             <x-ui.button variant="secondary" size="sm" icon="file-down" x-on:click="exportSelected()">Export CSV</x-ui.button>
             <x-ui.button variant="secondary" size="sm" icon="power" x-on:click="askStatus(selected, true)">Activate</x-ui.button>
             <x-ui.button variant="secondary" size="sm" icon="power-off" x-on:click="askStatus(selected, false)">Deactivate</x-ui.button>
@@ -77,7 +78,7 @@
                     </span>
                     <span class="min-w-0 flex-1">
                         <span class="block truncate text-sm font-medium text-zinc-900 dark:text-white" x-text="p.name"></span>
-                        <span class="tabular block truncate text-xs text-zinc-500 dark:text-zinc-400"><span x-text="p.code"></span> · <span x-text="p.brand"></span></span>
+                        <span class="tabular block truncate text-xs text-zinc-500 dark:text-zinc-400"><span x-text="p.code"></span><span x-show="p.brand" x-text="' · ' + p.brand"></span><span x-show="hasSizes(p)" x-text="' · ' + sizesLabel(p)"></span></span>
                     </span>
                     <span class="shrink-0 text-right">
                         <span class="tabular block text-sm font-semibold text-zinc-900 dark:text-white" x-text="rs(p.retail_price)"></span>
@@ -100,7 +101,6 @@
                             $sortable('name', 'Product'),
                             $sortable('category', 'Category', 'left', 'columns.category'),
                             $sortable('brand', 'Brand', 'left', 'columns.brand'),
-                            $sortable('barcode', 'Barcode', 'left', 'columns.barcode'),
                             $sortable('purchase_price', 'Purchase', 'right', 'columns.purchase'),
                             $sortable('retail_price', 'Retail', 'right'),
                             $sortable('wholesale_price', 'Wholesale', 'right', 'columns.wholesale'),
@@ -126,7 +126,7 @@
             {{-- Loading skeleton --}}
             <tbody x-show="loading" class="divide-y divide-zinc-100 dark:divide-zinc-800">
                 @for ($i = 0; $i < 6; $i++)
-                    <tr><td class="py-4 pl-4"><div class="skeleton size-4"></div></td><td class="px-3 py-3" colspan="11"><div class="flex items-center gap-3"><div class="skeleton size-10 rounded-xl"></div><div class="flex-1 space-y-2"><div class="skeleton h-3.5 w-1/3"></div><div class="skeleton h-3 w-1/5"></div></div><div class="skeleton h-4 w-24"></div><div class="skeleton h-4 w-20"></div></div></td></tr>
+                    <tr><td class="py-4 pl-4"><div class="skeleton size-4"></div></td><td class="px-3 py-3" colspan="10"><div class="flex items-center gap-3"><div class="skeleton size-10 rounded-xl"></div><div class="flex-1 space-y-2"><div class="skeleton h-3.5 w-1/3"></div><div class="skeleton h-3 w-1/5"></div></div><div class="skeleton h-4 w-24"></div><div class="skeleton h-4 w-20"></div></div></td></tr>
                 @endfor
             </tbody>
 
@@ -141,13 +141,12 @@
                                 </span>
                                 <span>
                                     <span class="block max-w-[260px] truncate font-medium text-zinc-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400" x-text="p.name"></span>
-                                    <span class="tabular block text-xs text-zinc-500 dark:text-zinc-400"><span x-text="p.code"></span> · updated <span x-text="ago(p.updated_at).toLowerCase()"></span></span>
+                                    <span class="tabular block max-w-[260px] truncate text-xs text-zinc-500 dark:text-zinc-400"><span x-text="p.code"></span><span x-show="hasSizes(p)" x-text="' · ' + sizesLabel(p)" x-bind:title="sizesLabel(p)"></span><span x-show="! hasSizes(p)" x-text="' · updated ' + ago(p.updated_at).toLowerCase()"></span></span>
                                 </span>
                             </button>
                         </td>
                         <td class="px-3 py-3 text-zinc-600 dark:text-zinc-300" x-show="columns.category" x-text="categoryName(p.category_id)"></td>
-                        <td class="px-3 py-3 text-zinc-600 dark:text-zinc-300" x-show="columns.brand" x-text="p.brand"></td>
-                        <td class="tabular px-3 py-3 font-mono text-xs text-zinc-500" x-show="columns.barcode" x-text="p.barcode || '—'"></td>
+                        <td class="px-3 py-3 text-zinc-600 dark:text-zinc-300" x-show="columns.brand" x-text="p.brand || '—'"></td>
                         <td class="tabular px-3 py-3 text-right text-zinc-600 dark:text-zinc-300" x-show="columns.purchase" x-text="rs(p.purchase_price)"></td>
                         <td class="tabular px-3 py-3 text-right font-semibold text-zinc-900 dark:text-white" x-text="rs(p.retail_price)"></td>
                         <td class="tabular px-3 py-3 text-right text-zinc-600 dark:text-zinc-300" x-show="columns.wholesale" x-text="rs(p.wholesale_price)"></td>
@@ -156,7 +155,7 @@
                         </td>
                         <td class="px-3 py-3 text-right" x-show="columns.stock">
                             <span class="tabular font-medium" x-bind:class="{ 'text-red-600 dark:text-red-400': stockStatus(p) === 'out', 'text-amber-600 dark:text-amber-400': stockStatus(p) === 'low', 'text-zinc-900 dark:text-white': stockStatus(p) === 'available' }" x-text="p.stock"></span>
-                            <span class="tabular text-xs text-zinc-400"> / min <span x-text="p.min_stock"></span></span>
+                            <span class="tabular block text-xs text-zinc-400" x-text="hasSizes(p) ? p.sizes.length + (p.sizes.length === 1 ? ' size' : ' sizes') : 'min ' + p.min_stock"></span>
                         </td>
                         <td class="px-3 py-3">
                             <span x-show="p.is_active"><x-ui.badge tone="brand" dot>Active</x-ui.badge></span>
@@ -165,7 +164,7 @@
                         <td class="py-3 pr-4 text-right">
                             <x-ui.row-menu label="'Actions for ' + p.name" width="w-44">
                                 <button type="button" x-on:click="open = false; openEdit(p)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="square-pen" class="text-zinc-400" /> Edit</button>
-                                <button type="button" x-on:click="open = false; navigator.clipboard?.writeText(p.barcode); toast('Barcode copied.')" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="copy" class="text-zinc-400" /> Copy barcode</button>
+                                <button type="button" x-on:click="open = false; openLabels([p.id])" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="scan-barcode" class="text-zinc-400" /> Print labels</button>
                                 <div class="my-1 h-px bg-zinc-100 dark:bg-zinc-800"></div>
                                 <button type="button" x-show="p.is_active" x-on:click="open = false; askStatus([p.id], false)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"><x-icon name="power-off" /> Deactivate</button>
                                 <button type="button" x-show="! p.is_active" x-on:click="open = false; askStatus([p.id], true)" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"><x-icon name="power" class="text-zinc-400" /> Activate</button>
@@ -178,7 +177,13 @@
 
     </div>
 
-    <div x-show="! loading && ! filtered.length" x-cloak>
+    <div x-show="! products.length" x-cloak>
+        <x-ui.empty-state icon="package" title="No products yet" description="Add your first product with its sizes, prices and the stock on your shelves.">
+            <x-ui.button icon="plus" x-on:click="openCreate()">Add product</x-ui.button>
+        </x-ui.empty-state>
+    </div>
+
+    <div x-show="products.length && ! filtered.length" x-cloak>
         <x-ui.empty-state icon="search" title="No products match" description="Try a different search or clear the filters to see the whole catalogue.">
             <x-ui.button variant="secondary" x-on:click="resetFilters()">Clear filters</x-ui.button>
             <x-ui.button icon="plus" x-on:click="openCreate()">Add product</x-ui.button>

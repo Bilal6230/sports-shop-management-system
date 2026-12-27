@@ -3,9 +3,9 @@
 
     <div
         class="mx-auto max-w-[1440px] space-y-6"
-        x-data="inventoryPage(@js(compact('products', 'categories', 'movements', 'types', 'tab', 'stockFilter')))"
+        x-data="inventoryPage(@js(compact('items', 'categories', 'movements', 'types', 'tab', 'stockFilter')))"
     >
-        <x-ui.page-header title="Inventory" description="Live stock for every product, with a record of every unit in and out.">
+        <x-ui.page-header title="Inventory" description="Live stock for every size, with a record of every unit in and out.">
             <x-slot:actions>
                 <x-ui.button variant="secondary" icon="file-down" x-on:click="tab === 'stock' ? exportStock() : exportMovements()">Export</x-ui.button>
                 <x-ui.button icon="sliders-horizontal" x-on:click="openAdjust()">Adjust stock</x-ui.button>
@@ -17,7 +17,7 @@
             <div class="card p-4">
                 <p class="text-sm text-zinc-500 dark:text-zinc-400">Units in stock</p>
                 <p class="tabular mt-1 text-xl font-semibold sm:text-2xl" x-text="totals.units.toLocaleString('en-PK')"></p>
-                <p class="mt-1 text-xs text-zinc-500">Across <span x-text="products.length"></span> products</p>
+                <p class="mt-1 text-xs text-zinc-500">Across <span x-text="productCount"></span> products</p>
             </div>
             <div class="card p-4">
                 <p class="text-sm text-zinc-500 dark:text-zinc-400">Stock value</p>
@@ -39,7 +39,7 @@
         {{-- Tabs --}}
         <div class="border-b border-zinc-200 dark:border-zinc-800" role="tablist" aria-label="Inventory sections">
             <nav class="-mb-px flex gap-6">
-                @foreach (['stock' => ['Stock overview', 'products.length'], 'movements' => ['Movement history', 'movements.length']] as $key => [$label, $count])
+                @foreach (['stock' => ['Stock overview', 'items.length'], 'movements' => ['Movement history', 'movements.length']] as $key => [$label, $count])
                     <button
                         type="button"
                         role="tab"

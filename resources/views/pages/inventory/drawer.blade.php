@@ -20,8 +20,8 @@
                             <x-ui.dynamic-icon expr="drawerProduct.icon" :names="$categoryIcons" class="size-5" />
                         </span>
                         <div class="min-w-0 flex-1">
-                            <h2 id="drawer-title" class="truncate text-base font-semibold text-zinc-950 dark:text-white" x-text="drawerProduct.name"></h2>
-                            <p class="tabular text-sm text-zinc-500 dark:text-zinc-400"><span x-text="drawerProduct.code"></span> · <span x-text="drawerProduct.category"></span> · <span x-text="drawerProduct.brand"></span></p>
+                            <h2 id="drawer-title" class="flex items-center text-base font-semibold text-zinc-950 dark:text-white"><span class="truncate" x-text="drawerProduct.name"></span><span x-show="drawerProduct.size" class="tabular ml-1.5 shrink-0 rounded-md bg-zinc-100 px-1.5 py-px text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" x-text="drawerProduct.size"></span></h2>
+                            <p class="tabular text-sm text-zinc-500 dark:text-zinc-400"><span x-text="drawerProduct.code"></span> · <span x-text="drawerProduct.category"></span><span x-show="drawerProduct.brand" x-text="' · ' + drawerProduct.brand"></span></p>
                         </div>
                         <button type="button" x-on:click="drawerId = null" class="-mr-1.5 grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200" aria-label="Close"><x-icon name="x" /></button>
                     </header>
@@ -72,7 +72,9 @@
                     </div>
 
                     <footer class="flex gap-2 border-t border-zinc-100 p-4 dark:border-zinc-800">
-                        <x-ui.button variant="secondary" class="flex-1" :href="route('products')" icon="square-pen">Edit product</x-ui.button>
+                        @can('products.manage')
+                            <x-ui.button variant="secondary" class="flex-1" :href="route('products')" x-bind:href="'{{ route('products') }}?edit=' + drawerProduct.product_id" icon="square-pen">Edit product</x-ui.button>
+                        @endcan
                         <x-ui.button class="flex-1" icon="sliders-horizontal" x-on:click="openAdjust(drawerProduct)">Adjust stock</x-ui.button>
                     </footer>
                 </div>

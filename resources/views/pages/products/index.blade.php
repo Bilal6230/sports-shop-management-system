@@ -1,11 +1,11 @@
 <x-layouts.app title="Products">
-    @php $categoryIcons = collect($categories)->pluck('icon')->push('tag')->unique()->values()->all(); @endphp
+    @php $categoryIcons = array_keys($icons); @endphp
 
     <div
         class="mx-auto max-w-[1440px] space-y-6"
         x-data="productsPage(@js(compact('products', 'categories', 'brands', 'tab')))"
     >
-        <x-ui.page-header title="Products" description="Your catalogue: prices, codes and minimum stock for every item.">
+        <x-ui.page-header title="Products" description="Your catalogue: prices, sizes and barcodes for every item.">
             <x-slot:actions>
                 <x-ui.button variant="secondary" icon="folder-plus" x-show="tab === 'categories'" x-cloak x-on:click="openCategory()">Add category</x-ui.button>
                 <x-ui.button variant="secondary" icon="plus" x-show="tab === 'brands'" x-cloak x-on:click="openBrand()">Add brand</x-ui.button>
@@ -23,7 +23,7 @@
             <div class="card p-4">
                 <p class="text-sm text-zinc-500 dark:text-zinc-400">Categories</p>
                 <p class="tabular mt-1 text-2xl font-semibold" x-text="categories.length"></p>
-                <p class="mt-1 text-xs text-zinc-500">Cricket, football, fitness…</p>
+                <p class="mt-1 text-xs text-zinc-500">For filters and reports</p>
             </div>
             <div class="card p-4">
                 <p class="text-sm text-zinc-500 dark:text-zinc-400">Brands</p>
@@ -32,8 +32,8 @@
             </div>
             <div class="card p-4">
                 <p class="text-sm text-zinc-500 dark:text-zinc-400">Average margin</p>
-                <p class="tabular mt-1 text-2xl font-semibold" x-text="(products.reduce((s, p) => s + margin(p), 0) / products.length).toFixed(1) + '%'"></p>
-                <p class="mt-1 text-xs text-zinc-500">On retail price</p>
+                <p class="tabular mt-1 text-2xl font-semibold" x-text="averageMargin"></p>
+                <p class="mt-1 text-xs text-zinc-500">On retail price, active products</p>
             </div>
         </div>
 
@@ -61,5 +61,6 @@
         <div x-show="tab === 'brands'" x-cloak role="tabpanel">@include('pages.products.brands')</div>
 
         @include('pages.products.modals')
+        @include('pages.products.labels')
     </div>
 </x-layouts.app>
