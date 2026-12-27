@@ -131,7 +131,7 @@ class ProductController extends Controller
     private static function data(): array
     {
         return [
-            'products' => Product::with(['category', 'brand', 'sizes'])->orderBy('id')->get()->map(fn (Product $product) => [
+            'products' => Product::with(['category', 'brand', 'sizes'])->withExists('purchaseItems')->orderBy('id')->get()->map(fn (Product $product) => [
                 'id' => $product->id,
                 'code' => $product->code,
                 'name' => $product->name,
@@ -141,6 +141,7 @@ class ProductController extends Controller
                 'brand_id' => $product->brand_id,
                 'brand' => $product->brand->name ?? '',
                 'purchase_price' => $product->average_cost,
+                'has_purchases' => $product->purchase_items_exists,
                 'retail_price' => $product->retail_price,
                 'wholesale_price' => $product->wholesale_price,
                 'min_stock' => $product->min_stock,

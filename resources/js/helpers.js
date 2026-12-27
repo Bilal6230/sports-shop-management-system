@@ -55,6 +55,20 @@ export async function send(method, url, body = {}) {
     return { errors, message: message ?? 'Something went wrong. Nothing was saved.' };
 }
 
+/**
+ * Items for what was typed or scanned. A scanned barcode finds exactly its item.
+ * Otherwise every word must match, so "running 42" finds that size. Short numbers
+ * don't search inside barcodes: "42" would also find the sizes with a 42 in theirs.
+ */
+export function findItems(items, query, text) {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const scanned = items.filter((p) => p.barcode.toLowerCase() === q);
+    if (scanned.length) return scanned;
+    const words = q.split(/\s+/);
+    return items.filter((p) => words.every((word) => text(p).toLowerCase().includes(word) || (word.length > 4 && p.barcode.toLowerCase().includes(word)))).slice(0, 8);
+}
+
 export function downloadCsv(name, rows) {
     const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\n');
     const link = document.createElement('a');

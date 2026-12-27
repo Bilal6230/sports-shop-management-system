@@ -61,8 +61,7 @@ class InventoryController extends Controller
                 ? $size->countStock($request->user(), $quantity, $note)
                 : $size->moveStock($request->user(), $data['type'], self::ADJUSTMENTS[$data['type']] * $quantity, $note);
 
-            $item = $size->product->name.($size->name === '' ? '' : ", size {$size->name}");
-            Activity::record($request->user(), 'stock', 'Adjusted stock', sprintf('%s: %+d %s, now %d', $item, $movement->quantity, mb_strtolower(StockMovement::TYPES[$movement->type]['label']), $movement->balance_after));
+            Activity::record($request->user(), 'stock', 'Adjusted stock', sprintf('%s: %+d %s, now %d', $size->fullName(), $movement->quantity, mb_strtolower(StockMovement::TYPES[$movement->type]['label']), $movement->balance_after));
         });
 
         return response()->json($this->data());

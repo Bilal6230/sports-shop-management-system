@@ -22,7 +22,7 @@ final class Permissions
         'Stock' => [
             'products.manage' => ['Add and edit products', 'Including prices, codes and categories.'],
             'inventory.adjust' => ['Adjust stock', 'Record damaged, lost, found and stock counts.'],
-            'purchases.manage' => ['Record purchases', 'Add stock and pay suppliers.'],
+            'purchases.manage' => ['Record purchases', 'Add stock, pay parties and see their khata.'],
         ],
         'Money' => [
             'expenses.manage' => ['Record expenses', 'Pay rent, bills and other costs.'],

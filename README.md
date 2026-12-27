@@ -10,7 +10,8 @@ The client approved the screens, so each module is now moving from dummy data to
 | --- | --- | --- |
 | B1 | Login, staff accounts, roles and permissions, activity log, My account | Live |
 | B2 | Products with sizes, categories, brands, stock and adjustments, barcode labels | Live |
-| Next | Shop settings, purchases, POS, sales, expenses, cash, reports | Still on dummy data from `app/Demo` |
+| B3 | Purchases with bilti (freight), returns to parties, party khata | Live |
+| Next | Shop settings, POS, sales, expenses, cash, reports | Still on dummy data from `app/Demo` |
 
 ### Screens (Stage A)
 
@@ -59,7 +60,16 @@ The owner adds everyone else in Staff Management.
 - Prices and the average cost belong to a product. Stock and the barcode belong to each of its sizes (`product_sizes`). A product without sizes has one row with an empty name.
 - Change stock only with `ProductSize::moveStock()` or `countStock()`. They lock the row, refuse to go below zero and write a `stock_movements` row, so the stock always matches its history.
 - Every size without a barcode gets an EAN-13 number starting with 20, the range kept for use inside a shop. Labels print from Products, on a 50 × 25 mm or 40 × 30 mm roll or on A4.
-- Until Purchases is live, the cost is the one typed in on the product. Purchases will then keep it as a weighted average.
+- The cost typed in on a product is only used until its first purchase. After that it's the weighted average of its purchases.
+
+## Purchases and party khata
+
+- `Purchase::record()` saves a purchase, its stock, the new average cost and the khata together. The average counts the stock of every size, because sizes share one cost.
+- Bilti (freight) is split over the lines by their value and is part of the average cost. It's stored apart from the party's prices, so it can always be shown on its own.
+- Bilti the shop pays a transporter isn't owed to the party. When the party paid it, it's on their bill and in their khata.
+- A party's balance is never stored. It's the old balance, plus bills, minus returns and payments (`Supplier::balance()`). Above zero, the shop owes the party.
+- Nothing is deleted: purchases, returns and payments are cancelled. A purchase can only be cancelled while its goods are in stock and nothing in it was bought again, because then the old average cost is still known.
+- Payments remember the account they came from (cash or bank), but account balances only change once Cash Management is live.
 
 ## Staff roles
 
