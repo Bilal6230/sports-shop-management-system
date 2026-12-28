@@ -29,6 +29,23 @@
             @if ($cash !== null)<x-ui.stat-card label="Cash balance" :value="rs(array_sum($cash))" icon="banknote" hint="Across {{ count($cash) }} payment accounts" />@endif
         </div>
 
+        {{-- What is left of the profit, and how much of it went to damaged and lost stock --}}
+        <section class="card grid grid-cols-2 gap-x-6 gap-y-4 p-5 sm:grid-cols-3 xl:grid-cols-5" aria-label="{{ $whose }} net profit">
+            @foreach ([
+                ['Gross profit', $figures['profit']['value'], 'Sales less cost of goods', false],
+                ['Expenses', -$figures['expenses']['value'], 'Rent, food, bills and more', false],
+                ['Damaged stock', -$losses['damaged']['cost'], $losses['damaged']['units'].' '.Str::plural('unit', $losses['damaged']['units']).', at cost', $losses['damaged']['cost'] > 0],
+                ['Lost or misplaced stock', -$losses['lost']['cost'], $losses['lost']['units'].' '.Str::plural('unit', $losses['lost']['units']).', at cost', $losses['lost']['cost'] > 0],
+                [$net_profit < 0 ? 'Net loss' : 'Net profit', $net_profit, 'What is left', $net_profit < 0],
+            ] as [$label, $amount, $hint, $bad])
+                <div @class(['border-zinc-200 dark:border-zinc-800', 'col-span-2 border-t pt-4 sm:col-span-1 sm:border-t-0 sm:pt-0 xl:border-l xl:pl-6' => $loop->last])>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ $label }}</p>
+                    <p @class(['tabular mt-1 text-lg font-semibold', 'text-red-600 dark:text-red-400' => $bad, 'text-brand-700 dark:text-brand-400' => $loop->last && ! $bad])>{{ rs($amount) }}</p>
+                    <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ $hint }}</p>
+                </div>
+            @endforeach
+        </section>
+
         <div class="grid gap-6 xl:grid-cols-3">
             {{-- Sales trend --}}
             <section class="card p-5 xl:col-span-2" x-data="{ table: false }" aria-labelledby="trend-title">

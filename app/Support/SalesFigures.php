@@ -109,6 +109,25 @@ final class SalesFigures
     }
 
     /**
+     * Stock that was damaged or lost, at what it had cost. Also what customers
+     * brought back damaged.
+     *
+     * @return array{damaged: array{units: int, cost: float}, lost: array{units: int, cost: float}, cost: float}
+     */
+    public static function losses(Period $period): array
+    {
+        $rows = DB::table('stock_movements')
+            ->whereIn('type', ['damaged', 'lost'])
+            ->whereBetween('created_at', $period->times())
+            ->groupBy('type')
+            ->selectRaw('type, -SUM(quantity) as units, -SUM(quantity * unit_cost) as cost')
+            ->get()->keyBy('type');
+        $of = fn (string $type) => ['units' => (int) ($rows[$type]->units ?? 0), 'cost' => round((float) ($rows[$type]->cost ?? 0), 2)];
+
+        return ['damaged' => $of('damaged'), 'lost' => $of('lost'), 'cost' => round($of('damaged')['cost'] + $of('lost')['cost'], 2)];
+    }
+
+    /**
      * Every line of goods that left the shop, and below zero what came back.
      * `listed` is at list prices and leaves out what came back.
      */

@@ -240,7 +240,7 @@ class SalesController extends Controller
     }
 
     /**
-     * What these sales brought in, after returns and exchanges.
+     * What these bills are worth now, after everything that was brought back from them.
      *
      * @param  Builder<Sale>  $sales
      */
@@ -252,6 +252,19 @@ class SalesController extends Controller
         return (int) $sales->sum('total') + (int) $returns->clone()->sum('issued_value') - (int) $returns->sum('returned_value');
     }
 
+    /**
+     * What was sold since that day. Like in the reports, what comes back is taken
+     * off the day it comes back, not the day of its bill.
+     */
+    private function sold(User $user, int $days): int
+    {
+        $since = today()->subDays($days);
+        $returns = $this->visibleReturns($user)->where('created_at', '>=', $since);
+
+        return (int) Sale::visibleTo($user)->where('status', '!=', 'cancelled')->where('created_at', '>=', $since)->sum('total')
+            + (int) $returns->clone()->sum('issued_value') - (int) $returns->sum('returned_value');
+    }
+
     /** @return array<string, int> */
     private function summary(User $user): array
     {
@@ -259,9 +272,9 @@ class SalesController extends Controller
         $month = fn (string $type) => $this->visibleReturns($user)->where('type', $type)->where('created_at', '>=', today()->subDays(29));
 
         return [
-            'today' => $this->net($since(0)),
+            'today' => $this->sold($user, 0),
             'today_count' => $since(0)->count(),
-            'week' => $this->net($since(6)),
+            'week' => $this->sold($user, 6),
             'week_count' => $since(6)->count(),
             'refunds' => (int) $month('return')->sum('returned_value'),
             'returns_count' => $month('return')->count(),

@@ -95,7 +95,7 @@ export default function salesPage({ tab, accounts, reasons, canWholesale }) {
         get rangeLabel() {
             if (!this.total) return this.tab === 'sales' ? 'No sales' : `No ${this.tab}`;
             const start = (this.page - 1) * 12 + 1;
-            return `${start}–${start + this.rows.length - 1} of ${this.total}` + (this.tab === 'sales' ? ` · ${rs(this.sum)}` : '');
+            return `${start}–${start + this.rows.length - 1} of ${this.total}` + (this.tab === 'sales' ? ` · ${rs(this.sum)} on these bills` : '');
         },
 
         resetFilters() {

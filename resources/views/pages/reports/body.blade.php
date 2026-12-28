@@ -11,7 +11,7 @@
     </div>
 
     {{-- Summary --}}
-    <div x-show="! error" class="grid grid-cols-2 gap-4 xl:grid-cols-4">
+    <div x-show="! error" class="grid grid-cols-2 gap-4" x-bind:class="kpis.length === 5 ? 'lg:grid-cols-3 2xl:grid-cols-5' : 'xl:grid-cols-4'">
         <template x-for="(k, i) in kpis" :key="i">
             <div class="card p-4 print:border-gray-300 print:shadow-none">
                 <p class="text-sm text-zinc-500 dark:text-zinc-400" x-text="k.label"></p>

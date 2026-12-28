@@ -107,9 +107,9 @@ The owner adds everyone else in Staff Management.
 ## Dashboard and reports
 
 - `SalesFigures` works out sales, cost and profit for both, so they always agree. `Reports` has one method for each report, all in the same shape, which one template shows.
-- A sale counts on the day of the bill, and a return on the day the goods come back. Sales History instead takes returns off the day of the original bill, so a single day can differ there. Goods given in an exchange count as sales. Cancelled sales don't count.
+- A sale counts on the day of the bill, and a return on the day the goods come back. The totals on Sales History follow the same rule; its list shows what each bill is worth now. Goods given in an exchange count as sales. Cancelled sales don't count.
 - Gross sales are at list prices, so discounts also show what was bargained away.
-- Gross profit is net sales minus the average cost at the time of each sale. Net profit also takes off expenses and the cost of damaged and lost stock. Stock found or corrected in a count doesn't change the profit, because a first count would look like income.
+- Gross profit is net sales minus the average cost at the time of each sale. Net profit also takes off expenses and the cost of damaged and lost stock. The two are always shown apart, on the dashboard and in Profit & loss. Stock found or corrected in a count doesn't change the profit, because a first count would look like income.
 - The dashboard compares with yesterday, last week or last month up to the same moment, so half a day is never compared with a whole one.
 - Units and stock per product add up its sizes. The dashboard's low-stock numbers count each size, like the Inventory page.
 
