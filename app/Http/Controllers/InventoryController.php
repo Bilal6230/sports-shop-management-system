@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\Category;
+use App\Models\FormToken;
 use App\Models\ProductSize;
 use App\Models\StockMovement;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -52,7 +52,7 @@ class InventoryController extends Controller
             'note' => ['nullable', 'required_if:type,damaged,lost', 'string', 'max:255'],
         ], ['note.required_if' => 'Add a short note so the owner knows what happened.']);
 
-        DB::transaction(function () use ($request, $data) {
+        FormToken::once($request, function () use ($request, $data) {
             $size = ProductSize::with('product')->findOrFail($data['size_id']);
             $quantity = (int) $data['quantity'];
             $note = $data['note'] ?? null;
@@ -62,6 +62,8 @@ class InventoryController extends Controller
                 : $size->moveStock($request->user(), $data['type'], self::ADJUSTMENTS[$data['type']] * $quantity, $note);
 
             Activity::record($request->user(), 'stock', 'Adjusted stock', sprintf('%s: %+d %s, now %d', $size->fullName(), $movement->quantity, mb_strtolower(StockMovement::TYPES[$movement->type]['label']), $movement->balance_after));
+
+            return $movement->id;
         });
 
         return response()->json($this->data());

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FormToken;
 use App\Models\ProductSize;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
@@ -46,10 +47,13 @@ class PurchaseController extends Controller
             'received_on.before_or_equal' => 'The date can’t be in the future.',
         ]);
 
-        $this->refuseSameBill($data['supplier'], $data['supplier_invoice'] ?? null);
-        $purchase = Purchase::record($request->user(), $data);
+        $id = FormToken::once($request, function () use ($request, $data) {
+            $this->refuseSameBill($data['supplier'], $data['supplier_invoice'] ?? null);
 
-        return self::changed(['saved_id' => $purchase->id]);
+            return Purchase::record($request->user(), $data)->id;
+        });
+
+        return self::changed(['saved_id' => $id]);
     }
 
     public function cancel(Request $request, Purchase $purchase): JsonResponse
@@ -75,7 +79,7 @@ class PurchaseController extends Controller
             'returned_on.after_or_equal' => 'The date is before the goods arrived.',
         ]);
 
-        SupplierReturn::record($request->user(), $purchase, $data);
+        FormToken::once($request, fn () => SupplierReturn::record($request->user(), $purchase, $data)->id);
 
         return self::changed();
     }

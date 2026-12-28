@@ -5,7 +5,7 @@
  * product. An adjustment is saved on the server, which writes the movement and
  * the new stock together and answers with the fresh lists.
  */
-import { downloadCsv, findItems, send } from './helpers';
+import { downloadCsv, findItems, newToken, send } from './helpers';
 
 const PAGE_SIZE = 12;
 
@@ -268,7 +268,7 @@ export default function inventoryPage({ items, categories, movements, types, tab
         // ---- Adjust stock -----------------------------------------------
 
         openAdjust(p = null, type = 'damaged') {
-            this.adjust = { item_id: p ? p.id : '', type, quantity: 1, counted: p ? Math.max(0, p.stock) : '', note: '' };
+            this.adjust = { token: newToken(), item_id: p ? p.id : '', type, quantity: 1, counted: p ? Math.max(0, p.stock) : '', note: '' };
             this.productQuery = '';
             this.adjustTouched = false;
             this.serverErrors = {};
@@ -327,9 +327,10 @@ export default function inventoryPage({ items, categories, movements, types, tab
             this.serverErrors = {};
             if (this.saving || Object.keys(this.adjustErrors).length) return;
 
-            const { item_id, type, quantity, counted, note } = this.adjust;
+            const { token, item_id, type, quantity, counted, note } = this.adjust;
             this.saving = true;
             const { data, errors, message } = await send('POST', '/inventory/adjustments', {
+                token,
                 size_id: Number(item_id),
                 type,
                 quantity: Number(type === 'count' ? counted : quantity),

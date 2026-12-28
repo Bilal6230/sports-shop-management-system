@@ -4,7 +4,14 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* Paper is always white, so nothing prints in dark colours. */
+@custom-variant dark {
+    @media not print {
+        &:where(.dark, .dark *) {
+            @slot;
+        }
+    }
+}
 
 /*
  | Design tokens
@@ -60,8 +67,10 @@
         color-scheme: light;
     }
 
-    html.dark {
-        color-scheme: dark;
+    @media not print {
+        html.dark {
+            color-scheme: dark;
+        }
     }
 
     [x-cloak] {
@@ -128,20 +137,39 @@
     }
 }
 
-/* Receipt printing: only the receipt is printed, sized for 80 mm thermal or A4. */
+/*
+ * Printing a receipt, bill or report: only #print-area is left. The rest is
+ * taken out of the page, not just hidden, so no blank paper follows it.
+ */
 @media print {
-    body * {
-        visibility: hidden !important;
+    body:has(#print-area) *:not(:has(#print-area), #print-area, #print-area *) {
+        display: none !important;
     }
 
-    #print-area,
-    #print-area * {
-        visibility: visible !important;
+    body :has(#print-area) {
+        display: block !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
     }
 
+    html:has(#print-area),
+    body:has(#print-area) {
+        height: auto;
+        background: white;
+    }
+
+    /* The bars and dots of a report are backgrounds, which browsers leave out. */
     #print-area {
-        position: absolute;
-        inset: 0 auto auto 0;
+        print-color-adjust: exact;
+    }
+
+    /* Totals belong at the end of the table, not at the bottom of every page. */
+    #print-area tfoot:not([style*='none']) {
+        display: table-row-group;
     }
 }
 

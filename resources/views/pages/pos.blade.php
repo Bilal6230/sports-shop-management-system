@@ -103,9 +103,15 @@
                 </ul>
 
                 <div x-show="! filtered.length" x-cloak class="card mt-2">
-                    <x-ui.empty-state icon="search" title="No products found" description="Try another name or code, or check the barcode.">
-                        <x-ui.button variant="secondary" x-on:click="query = ''; category = 'all'; $refs.search.focus()">Clear search</x-ui.button>
-                    </x-ui.empty-state>
+                    @if ($products)
+                        <x-ui.empty-state icon="search" title="No products found" description="Try another name or code, or check the barcode.">
+                            <x-ui.button variant="secondary" x-on:click="query = ''; category = 'all'; $refs.search.focus()">Clear search</x-ui.button>
+                        </x-ui.empty-state>
+                    @else
+                        <x-ui.empty-state icon="package" title="No products yet" description="Products show here once they’re added.">
+                            @can('products.manage')<x-ui.button variant="secondary" :href="route('products')">Go to Products</x-ui.button>@endcan
+                        </x-ui.empty-state>
+                    @endif
                 </div>
             </div>
 

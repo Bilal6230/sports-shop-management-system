@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Support\Barcode;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -61,6 +63,23 @@ class ProductSize extends Model
     public function latestMovement(): HasOne
     {
         return $this->hasOne(StockMovement::class)->latestOfMany();
+    }
+
+    /**
+     * What needs reordering, for the alerts. Products that are no longer sold don't.
+     *
+     * @return array{out: Collection<int, self>, low: Collection<int, self>}
+     */
+    public static function shortages(): array
+    {
+        $short = self::with('product')
+            ->where('is_active', true)
+            ->whereHas('product', fn (Builder $query) => $query->where('is_active', true)->whereColumn('product_sizes.stock', '<=', 'products.min_stock'))
+            ->orderBy('stock')->orderBy('id')
+            ->get();
+        [$out, $low] = $short->partition(fn (self $size) => $size->stock <= 0);
+
+        return ['out' => $out, 'low' => $low];
     }
 
     public function fullName(): string

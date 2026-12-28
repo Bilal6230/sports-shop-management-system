@@ -13,6 +13,7 @@ use App\Models\SupplierReturn;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -56,6 +57,7 @@ class PurchasesTest extends TestCase
     private function purchase(array $lines, array $changes = []): TestResponse
     {
         return $this->postJson('/purchases', [
+            'token' => Str::random(32),
             'supplier' => 'Sialkot Traders',
             'received_on' => today()->toDateString(),
             'items' => array_map(fn ($line) => ['size_id' => $line[0]->id, 'quantity' => $line[1], 'unit_cost' => $line[2]], $lines),
@@ -74,7 +76,7 @@ class PurchasesTest extends TestCase
         $purchase ??= Purchase::latest('id')->first();
 
         return $this->postJson("/purchases/{$purchase->id}/returns", [
-            'returned_on' => today()->toDateString(), 'refund_to' => $refund,
+            'token' => Str::random(32), 'returned_on' => today()->toDateString(), 'refund_to' => $refund,
             'items' => [['id' => $purchase->items()->first()->id, 'quantity' => $quantity]],
         ]);
     }
@@ -176,6 +178,32 @@ class PurchasesTest extends TestCase
         $this->assertSame(2, Supplier::count());
     }
 
+    public function test_a_form_sent_again_after_a_lost_connection_is_saved_once(): void
+    {
+        // With a bill number too: sending it again isn't the same bill typed in twice.
+        $form = ['token' => Str::random(32), 'supplier_invoice' => 'B-7'];
+        $id = $this->purchase([[$this->ball, 5, 100]], $form)->assertOk()->json('saved_id');
+        $this->purchase([[$this->ball, 5, 100]], $form)->assertOk()->assertJsonPath('saved_id', $id);
+        $this->purchase([[$this->ball, 6, 100]], $form)->assertJsonValidationErrors(['token' => 'already saved, before you changed it']);
+        $this->assertSame([1, 5, 500], [Purchase::count(), $this->ball->fresh()->stock, $this->balance()]);
+
+        $return = ['token' => Str::random(32), 'returned_on' => today()->toDateString(), 'refund_to' => null, 'items' => [['id' => Purchase::sole()->items()->sole()->id, 'quantity' => 1]]];
+        $payment = ['token' => Str::random(32), 'direction' => 'paid', 'amount' => 50, 'account' => 'Cash', 'paid_on' => today()->toDateString()];
+        foreach (range(1, 2) as $_) {
+            $this->postJson("/purchases/{$id}/returns", $return)->assertOk();
+            $this->postJson('/suppliers/'.Supplier::sole()->id.'/payments', $payment)->assertOk();
+        }
+        $this->assertSame([1, 1, 4, 350], [SupplierReturn::count(), SupplierPayment::count(), $this->ball->fresh()->stock, $this->balance()]);
+    }
+
+    public function test_a_refused_form_can_be_corrected_and_sent_again(): void
+    {
+        $form = ['token' => Str::random(32), 'paid' => 900, 'paid_from' => 'Cash'];
+        $this->purchase([[$this->ball, 5, 100]], $form)->assertJsonValidationErrorFor('paid');
+        $this->purchase([[$this->ball, 5, 100]], [...$form, 'paid' => 500])->assertOk();
+        $this->assertSame([1, 0], [Purchase::count(), $this->balance()]);
+    }
+
     public function test_the_cost_follows_purchases_instead_of_the_product_form(): void
     {
         $form = fn () => [
@@ -262,7 +290,7 @@ class PurchasesTest extends TestCase
         $this->purchase([[$this->ball, 100, 100]], ['paid' => 4000, 'paid_from' => 'Cash']);
         $this->travel(5)->minutes();
         $this->giveBack(10);
-        $this->postJson("/suppliers/{$id}/payments", ['direction' => 'paid', 'amount' => 3000, 'account' => 'Bank', 'paid_on' => $yesterday])->assertOk()->assertJsonPath('suppliers.0.balance', 7000);
+        $this->postJson("/suppliers/{$id}/payments", ['token' => Str::random(32), 'direction' => 'paid', 'amount' => 3000, 'account' => 'Bank', 'paid_on' => $yesterday])->assertOk()->assertJsonPath('suppliers.0.balance', 7000);
 
         $khata = $this->getJson("/suppliers/{$id}/khata")->assertOk()->json('khata');
         $this->assertSame(['payment', 'purchase', 'payment', 'return'], array_column($khata, 'type'));
@@ -273,8 +301,8 @@ class PurchasesTest extends TestCase
         $this->putJson("/supplier-payments/{$payment}/cancel")->assertOk()->assertJsonPath('suppliers.0.balance', 10000);
         $this->putJson("/supplier-payments/{$payment}/cancel")->assertOk()->assertJsonPath('suppliers.0.balance', 10000);
 
-        $this->postJson("/suppliers/{$id}/payments", ['direction' => 'paid', 'amount' => 12000, 'account' => 'Cash', 'paid_on' => $yesterday])->assertJsonPath('suppliers.0.balance', -2000);
-        $this->postJson("/suppliers/{$id}/payments", ['direction' => 'received', 'amount' => 2000, 'account' => 'Cash', 'paid_on' => $yesterday])->assertJsonPath('suppliers.0.balance', 0);
+        $this->postJson("/suppliers/{$id}/payments", ['token' => Str::random(32), 'direction' => 'paid', 'amount' => 12000, 'account' => 'Cash', 'paid_on' => $yesterday])->assertJsonPath('suppliers.0.balance', -2000);
+        $this->postJson("/suppliers/{$id}/payments", ['token' => Str::random(32), 'direction' => 'received', 'amount' => 2000, 'account' => 'Cash', 'paid_on' => $yesterday])->assertJsonPath('suppliers.0.balance', 0);
     }
 
     public function test_parties_can_be_edited_and_unused_ones_deleted(): void

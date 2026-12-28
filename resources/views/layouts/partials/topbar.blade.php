@@ -28,21 +28,34 @@
         </button>
 
         @can('inventory.adjust')
+        @php
+            ['out' => $out, 'low' => $low] = App\Models\ProductSize::shortages();
+            $names = fn ($sizes) => $sizes->take(2)->map->fullName()->join(', ').($sizes->count() > 2 ? ' and '.($sizes->count() - 2).' more' : '');
+        @endphp
         <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false">
             <button type="button" x-on:click="open = ! open" class="relative grid size-9 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100" aria-label="Notifications">
                 <x-icon name="bell" class="size-[18px]" />
-                <span class="absolute top-2 right-2 size-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-zinc-950"></span>
+                @if ($out->isNotEmpty() || $low->isNotEmpty())
+                    <span class="absolute top-2 right-2 size-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-zinc-950"></span>
+                @endif
             </button>
             <div x-show="open" x-cloak x-transition.origin.top.right class="absolute right-0 mt-2 w-80 rounded-2xl bg-white p-2 shadow-(--shadow-pop) ring-1 ring-zinc-900/5 dark:bg-zinc-900 dark:ring-white/10">
                 <p class="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-zinc-400 uppercase">Alerts</p>
-                <a href="{{ route('inventory') }}" class="flex gap-3 rounded-xl p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                    <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400"><x-icon name="package-x" /></span>
-                    <span class="text-sm"><span class="font-medium text-zinc-900 dark:text-white">3 products out of stock</span><span class="block text-zinc-500 dark:text-zinc-400">Batting Pads, Sports Socks and 1 more</span></span>
-                </a>
-                <a href="{{ route('inventory') }}" class="flex gap-3 rounded-xl p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                    <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"><x-icon name="triangle-alert" /></span>
-                    <span class="text-sm"><span class="font-medium text-zinc-900 dark:text-white">5 products running low</span><span class="block text-zinc-500 dark:text-zinc-400">Reorder before the weekend rush</span></span>
-                </a>
+                @if ($out->isNotEmpty())
+                    <a href="{{ route('inventory', ['stock' => 'out']) }}" class="flex gap-3 rounded-xl p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400"><x-icon name="package-x" /></span>
+                        <span class="text-sm"><span class="font-medium text-zinc-900 dark:text-white">{{ $out->count() }} {{ Str::plural('item', $out->count()) }} out of stock</span><span class="block text-zinc-500 dark:text-zinc-400">{{ $names($out) }}</span></span>
+                    </a>
+                @endif
+                @if ($low->isNotEmpty())
+                    <a href="{{ route('inventory', ['stock' => 'low']) }}" class="flex gap-3 rounded-xl p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"><x-icon name="triangle-alert" /></span>
+                        <span class="text-sm"><span class="font-medium text-zinc-900 dark:text-white">{{ $low->count() }} {{ Str::plural('item', $low->count()) }} running low</span><span class="block text-zinc-500 dark:text-zinc-400">{{ $names($low) }}</span></span>
+                    </a>
+                @endif
+                @if ($out->isEmpty() && $low->isEmpty())
+                    <p class="p-3 text-sm text-zinc-500 dark:text-zinc-400">Nothing needs reordering.</p>
+                @endif
             </div>
         </div>
         @endcan

@@ -9,6 +9,7 @@ use App\Models\ProductSize;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class InventoryTest extends TestCase
@@ -35,9 +36,9 @@ class InventoryTest extends TestCase
         $product->allSizes()->create(['name' => '43', 'position' => 1]);
     }
 
-    private function adjust(string $type, int $quantity, ?string $note = null, ?int $size = null)
+    private function adjust(string $type, int $quantity, ?string $note = null, ?int $size = null, ?string $token = null)
     {
-        return $this->postJson('/inventory/adjustments', ['size_id' => $size ?? $this->size->id, 'type' => $type, 'quantity' => $quantity, 'note' => $note]);
+        return $this->postJson('/inventory/adjustments', ['token' => $token ?? Str::random(32), 'size_id' => $size ?? $this->size->id, 'type' => $type, 'quantity' => $quantity, 'note' => $note]);
     }
 
     public function test_page_lists_every_size_with_its_own_stock(): void
@@ -68,6 +69,26 @@ class InventoryTest extends TestCase
 
         $this->assertSame('Running Shoes, size 42: -6 stock count, now 0', Activity::latest('id')->first()->details);
         $this->assertSame(0, (int) $this->size->movements()->sum('quantity'));
+    }
+
+    public function test_an_adjustment_sent_again_is_saved_once(): void
+    {
+        $token = Str::random(32);
+        $this->adjust('damaged', 2, 'Flood', token: $token)->assertOk();
+        $this->adjust('damaged', 2, 'Flood', token: $token)->assertOk()->assertJsonPath('items.0.stock', 8);
+        $this->adjust('damaged', 3, 'Flood', token: $token)->assertJsonValidationErrorFor('token');
+        $this->assertSame(1, StockMovement::where('type', 'damaged')->count());
+    }
+
+    public function test_the_alerts_name_what_is_really_short(): void
+    {
+        $this->get('/inventory')->assertSee('1 item out of stock')->assertSee('Running Shoes, size 43')->assertDontSee('running low');
+        $this->adjust('count', 2)->assertOk();
+        $this->get('/inventory')->assertSee('1 item running low');
+
+        // Nobody reorders what isn't sold any more.
+        $this->size->product->update(['is_active' => false]);
+        $this->get('/inventory')->assertSee('Nothing needs reordering.')->assertDontSee('out of stock</span>', false);
     }
 
     public function test_stock_never_goes_below_zero(): void

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Activity;
+use App\Models\FormToken;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
 use Illuminate\Http\JsonResponse;
@@ -52,7 +53,7 @@ class SupplierController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ], ['paid_on.before_or_equal' => 'The date can’t be in the future.']);
 
-        DB::transaction(function () use ($request, $supplier, $data) {
+        FormToken::once($request, function () use ($request, $supplier, $data) {
             $received = $data['direction'] === 'received';
             $payment = $supplier->payments()->create([
                 'user_id' => $request->user()->id,
@@ -62,6 +63,8 @@ class SupplierController extends Controller
                 'note' => $data['note'] ?? null,
             ]);
             Activity::record($request->user(), 'purchase', $received ? 'Received money from a party' : 'Paid a party', "{$payment->reference()}: {$supplier->name}, ".rs($data['amount'])." ({$data['account']})");
+
+            return $payment->id;
         });
 
         return PurchaseController::changed();

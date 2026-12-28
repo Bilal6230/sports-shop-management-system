@@ -117,8 +117,8 @@ class CashTest extends TestCase
         $purchase = $this->purchase(['paid' => 600, 'paid_from' => 'Bank', 'bilti' => 150, 'bilti_paid_from' => 'Cash']); // Bank -600, Cash -150
         $this->purchase(['bilti' => 90, 'bilti_paid_from' => Purchase::PARTY]); // On the khata
         $party = Supplier::sole();
-        $this->postJson("/suppliers/{$party->id}/payments", ['direction' => 'paid', 'amount' => 300, 'account' => 'Bank', 'paid_on' => '2026-03-30'])->assertOk(); // Bank -300
-        $this->postJson("/suppliers/{$party->id}/payments", ['direction' => 'received', 'amount' => 50, 'account' => 'Cash', 'paid_on' => '2026-03-31'])->assertOk(); // Cash +50
+        $this->postJson("/suppliers/{$party->id}/payments", ['token' => $this->token(), 'direction' => 'paid', 'amount' => 300, 'account' => 'Bank', 'paid_on' => '2026-03-30'])->assertOk(); // Bank -300
+        $this->postJson("/suppliers/{$party->id}/payments", ['token' => $this->token(), 'direction' => 'received', 'amount' => 50, 'account' => 'Cash', 'paid_on' => '2026-03-31'])->assertOk(); // Cash +50
         SupplierReturn::record($this->owner, $purchase, ['returned_on' => '2026-03-31', 'refund_to' => 'Cash', 'items' => [['id' => $purchase->items()->value('id'), 'quantity' => 1]]]); // Cash +100
         $this->expense(700); // Cash -700
         $this->transfer()->assertOk(); // Cash -500, Bank +500
