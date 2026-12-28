@@ -20,9 +20,7 @@ use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 /*
- | Dashboard, reports and the shop's settings still run on dummy data from
- | app/Demo, but are already limited to the roles that may open them.
- | Everything else is live.
+ | Everything is live except the shop's settings, which can't be saved yet.
  */
 
 Route::redirect('/', '/login');
@@ -83,7 +81,10 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
             });
         });
 
-        Route::get('/reports', ReportController::class)->middleware('can:reports.view')->name('reports');
+        Route::middleware('can:reports.view')->controller(ReportController::class)->group(function () {
+            Route::get('/reports', 'index')->name('reports');
+            Route::get('/reports/show', 'show')->name('reports.show');
+        });
 
         Route::middleware('can:products.manage')->group(function () {
             Route::get('/products', [ProductController::class, 'index'])->name('products');

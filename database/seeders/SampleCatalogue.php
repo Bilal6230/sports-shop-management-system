@@ -1,14 +1,9 @@
 <?php
 
-namespace App\Demo;
+namespace Database\Seeders;
 
-/**
- * Dummy catalogue for the frontend prototype.
- *
- * Each record uses the same field names the real `products` table will have,
- * so Stage B only swaps this class for an Eloquent query.
- */
-class DemoProducts
+/** The categories, brands and products that SampleProductsSeeder adds for development. */
+class SampleCatalogue
 {
     /** @return list<array{id:int, name:string}> */
     public static function categories(): array
@@ -91,14 +86,8 @@ class DemoProducts
                 'wholesale_price' => $wholesale,
                 'stock' => $stock,
                 'min_stock' => $min,
-                'status' => match (true) {
-                    $stock === 0 => 'out',
-                    $stock <= $min => 'low',
-                    default => 'available',
-                },
                 // Two discontinued items show how inactive products look.
                 'is_active' => ! in_array($code, ['BD-013', 'AC-024'], true),
-                'updated_at' => now()->subDays(($index * 7) % 40)->subHours($index)->toIso8601String(),
             ];
         }, $rows, array_keys($rows));
     }

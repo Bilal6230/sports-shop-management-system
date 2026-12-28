@@ -14,7 +14,8 @@ The client approved the screens, so each module is now moving from dummy data to
 | B4 | POS: real products and sizes, saved sales, receipts | Live |
 | B5 | Sales history: returns, exchanges, refunds, cancelling a sale | Live |
 | B6 | Expenses by category, account balances and transactions, transfers, starting balances | Live |
-| Next | Dashboard, reports, shop settings | Still on dummy data from `app/Demo` |
+| B7 | Dashboard and all reports, added up from the real records | Live |
+| Next | Shop settings | The screen can't save yet |
 
 ### Screens (Stage A)
 
@@ -103,6 +104,15 @@ The owner adds everyone else in Staff Management.
 - A transfer between accounts isn't income or an expense. Transfers and starting balances need `cash.manage`, which only the owner has unless a role is given it.
 - Deleting an expense only marks it (`cancelled_at`). Changes and deletions are in the staff activity log.
 
+## Dashboard and reports
+
+- `SalesFigures` works out sales, cost and profit for both, so they always agree. `Reports` has one method for each report, all in the same shape, which one template shows.
+- A sale counts on the day of the bill, and a return on the day the goods come back. Sales History instead takes returns off the day of the original bill, so a single day can differ there. Goods given in an exchange count as sales. Cancelled sales don't count.
+- Gross sales are at list prices, so discounts also show what was bargained away.
+- Gross profit is net sales minus the average cost at the time of each sale. Net profit also takes off expenses and the cost of damaged and lost stock. Stock found or corrected in a count doesn't change the profit, because a first count would look like income.
+- The dashboard compares with yesterday, last week or last month up to the same moment, so half a day is never compared with a whole one.
+- Units and stock per product add up its sizes. The dashboard's low-stock numbers count each size, like the Inventory page.
+
 ## Staff roles
 
 What each role can do is stored in the database and edited by the owner in Staff Management → Roles. The list of permissions is in `app/Support/Permissions.php`; each one is also a Laravel ability, so use `can:reports.view` on routes and `@can('reports.view')` in views. The owner always has every permission.
@@ -135,7 +145,6 @@ What each role can do is stored in the database and edited by the owner in Staff
 ## Project structure
 
 ```
-app/Demo/                      Dummy data for modules that aren't live yet
 app/Support/Permissions.php    Everything a role can be allowed to do
 app/View/Components/Icon.php   Inline Lucide icons (<x-icon name="..."/>)
 config/shop.php                Shop details and sidebar navigation

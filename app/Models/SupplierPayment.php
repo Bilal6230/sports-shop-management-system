@@ -27,6 +27,12 @@ class SupplierPayment extends Model
         return $this->belongsTo(Supplier::class);
     }
 
+    /** @return BelongsTo<Purchase, $this> */
+    public function purchase(): BelongsTo
+    {
+        return $this->belongsTo(Purchase::class);
+    }
+
     public function reference(): string
     {
         return sprintf('PAY-%04d', $this->id);

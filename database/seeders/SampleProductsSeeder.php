@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Demo\DemoProducts;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
@@ -11,7 +10,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Sample products for development: the ones from the dummy screens, plus
+ * Sample products for development: the ones in SampleCatalogue, plus
  * shoes, shirts and trousers in sizes. Does nothing once there are products.
  */
 class SampleProductsSeeder extends Seeder
@@ -32,12 +31,12 @@ class SampleProductsSeeder extends Seeder
         }
 
         DB::transaction(function () use ($owner) {
-            foreach (DemoProducts::brands() as $brand) {
+            foreach (SampleCatalogue::brands() as $brand) {
                 Brand::firstOrCreate(['name' => $brand['name']], ['country' => $brand['country']]);
             }
 
             $products = [
-                ...DemoProducts::all(),
+                ...SampleCatalogue::all(),
                 [
                     'code' => 'SH-025', 'barcode' => null, 'name' => 'Running Shoes', 'category' => 'Sportswear', 'brand' => 'Nike',
                     'purchase_price' => 4500, 'retail_price' => 6800, 'wholesale_price' => 6100, 'stock' => 0, 'min_stock' => 3, 'is_active' => true,

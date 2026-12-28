@@ -4,11 +4,11 @@
         $descriptions = collect($reports)->flatMap(fn ($group) => collect($group)->map(fn ($r) => $r[2]))->all();
     @endphp
 
-    <div class="mx-auto max-w-[1440px] space-y-6" x-data="reportsPage(@js(compact('data', 'report', 'titles', 'descriptions')))" x-effect="res = result">
+    <div class="mx-auto max-w-[1440px] space-y-6" x-data="reportsPage(@js(compact('report', 'titles', 'descriptions', 'periods')))">
         <x-ui.page-header title="Reports" description="Pick a report and a period. Export to Excel, or print and save as PDF.">
             <x-slot:actions>
-                <x-ui.button variant="secondary" icon="file-down" x-on:click="exportCsv(titles[report])">Excel</x-ui.button>
-                <x-ui.button variant="secondary" icon="printer" x-on:click="print()">Print / PDF</x-ui.button>
+                <x-ui.button variant="secondary" icon="file-down" x-on:click="exportCsv(titles[report])" x-bind:disabled="loading || ! res">Excel</x-ui.button>
+                <x-ui.button variant="secondary" icon="printer" x-on:click="print()" x-bind:disabled="loading || ! res">Print / PDF</x-ui.button>
             </x-slot:actions>
         </x-ui.page-header>
 
@@ -49,15 +49,15 @@
                 <div class="card flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center">
                     <div class="relative">
                         <x-icon name="calendar" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
-                        <select x-model="period" class="field h-10 w-full appearance-none py-0 pr-8 pl-9 sm:w-48" aria-label="Period" x-bind:disabled="res?.ignoresPeriod">
+                        <select x-model="period" class="field h-10 w-full appearance-none py-0 pr-8 pl-9 sm:w-48" aria-label="Period" x-bind:disabled="!! res?.ignoresPeriod">
                             <template x-for="(label, key) in periods" :key="key"><option x-bind:value="key" x-text="label" x-bind:selected="key === period"></option></template>
                         </select>
                         <x-icon name="chevron-down" class="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-zinc-400" />
                     </div>
                     <div x-show="period === 'custom' && ! res?.ignoresPeriod" x-cloak class="flex items-center gap-2">
-                        <input type="date" x-model="from" class="field tabular h-10 w-40" aria-label="From">
+                        <input type="date" x-model.lazy="from" max="{{ today()->toDateString() }}" class="field tabular h-10 w-40" aria-label="From">
                         <span class="text-sm text-zinc-400">to</span>
-                        <input type="date" x-model="to" class="field tabular h-10 w-40" aria-label="To">
+                        <input type="date" x-model.lazy="to" max="{{ today()->toDateString() }}" class="field tabular h-10 w-40" aria-label="To">
                     </div>
                     <div x-show="report === 'sales'" class="flex h-10 items-center rounded-(--radius-control) bg-zinc-100 p-1 text-sm dark:bg-zinc-800" role="radiogroup" aria-label="Group by">
                         @foreach (['day' => 'Daily', 'week' => 'Weekly', 'month' => 'Monthly'] as $value => $label)
@@ -69,7 +69,7 @@
                             <button type="button" role="radio" x-bind:aria-checked="rankBy === '{{ $value }}'" x-on:click="rankBy = '{{ $value }}'" x-bind:class="rankBy === '{{ $value }}' ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'" class="h-full rounded-lg px-3 font-medium transition">{{ $label }}</button>
                         @endforeach
                     </div>
-                    <p class="tabular text-sm text-zinc-500 sm:ml-auto dark:text-zinc-400" x-text="res?.ignoresPeriod ? 'As of today' : rangeLabel"></p>
+                    <p class="tabular text-sm text-zinc-500 sm:ml-auto dark:text-zinc-400" x-text="rangeLabel"></p>
                 </div>
 
                 @include('pages.reports.body')

@@ -2,7 +2,7 @@
 <div id="print-area" class="space-y-4 print:space-y-3 print:text-black">
     <div class="hidden print:block">
         <p class="text-lg font-bold">{{ config('shop.name') }}</p>
-        <p class="text-sm"><span x-text="titles[report]"></span> report · <span x-text="res?.ignoresPeriod ? 'As of today' : rangeLabel"></span> · printed <span x-text="new Date().toLocaleString('en-PK')"></span></p>
+        <p class="text-sm"><span x-text="titles[report]"></span> report · <span x-text="rangeLabel"></span> · printed <span x-text="new Date().toLocaleString('en-PK')"></span></p>
     </div>
 
     <div>
@@ -11,19 +11,19 @@
     </div>
 
     {{-- Summary --}}
-    <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <template x-for="k in (res?.kpis ?? [])" :key="k.label">
+    <div x-show="! error" class="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <template x-for="(k, i) in kpis" :key="i">
             <div class="card p-4 print:border-gray-300 print:shadow-none">
                 <p class="text-sm text-zinc-500 dark:text-zinc-400" x-text="k.label"></p>
                 <p class="tabular mt-1 truncate text-xl font-semibold" x-bind:class="{ 'text-red-600 dark:text-red-400': k.tone === 'bad', 'text-brand-700 dark:text-brand-400': k.tone === 'good' }" x-bind:title="k.value" x-text="loading ? '' : k.value"></p>
                 <div x-show="loading" class="skeleton mt-2 h-6 w-24"></div>
-                <p class="mt-1 truncate text-xs text-zinc-500" x-text="k.hint"></p>
+                <p class="mt-1 text-xs text-zinc-500" x-text="k.hint"></p>
             </div>
         </template>
     </div>
 
     {{-- Chart, with an optional breakdown beside it --}}
-    <div x-show="res?.chart || res?.side" class="grid gap-4" x-bind:class="res?.chart && res?.side && 'xl:grid-cols-[minmax(0,1fr)_300px]'">
+    <div x-show="res?.chart || res?.side" class="grid grid-cols-[minmax(0,1fr)] gap-4" x-bind:class="res?.chart && res?.side && 'xl:grid-cols-[minmax(0,1fr)_300px]'">
         <div x-show="res?.chart" class="card p-5 print:break-inside-avoid print:border-gray-300 print:shadow-none">
             <div class="flex items-center justify-between gap-4">
                 <p class="text-sm font-semibold text-zinc-900 dark:text-white" x-text="res?.chart?.type === 'combo' ? 'Net sales and profit' : res?.chart?.series[0].label"></p>
@@ -111,7 +111,13 @@
                 </tfoot>
             </table>
         </div>
-        <div x-show="! loading && ! res?.rows?.length" x-cloak>
+        <div x-show="! loading && error" x-cloak>
+            <x-ui.empty-state icon="triangle-alert" title="The report didn’t load">
+                <p class="text-sm text-zinc-500 dark:text-zinc-400" x-text="error"></p>
+                <x-ui.button variant="secondary" size="sm" x-on:click="load()">Try again</x-ui.button>
+            </x-ui.empty-state>
+        </div>
+        <div x-show="! loading && res && ! res.rows.length" x-cloak>
             <x-ui.empty-state icon="chart-column" title="Nothing in this period" description="There are no records for these dates. Try a longer period." />
         </div>
     </div>
