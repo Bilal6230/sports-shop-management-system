@@ -78,6 +78,14 @@ class ProductSize extends Model
         }
     }
 
+    /** The same for selling, where the owner can allow going below zero. */
+    public function requireStockToSell(int $quantity): void
+    {
+        if (! setting('sales.allow_negative_stock')) {
+            $this->requireStock($quantity);
+        }
+    }
+
     public function cannotRemoveMessage(): string
     {
         $size = $this->name === '' ? 'This product without a size' : "Size {$this->name}";
@@ -86,9 +94,9 @@ class ProductSize extends Model
     }
 
     /** Add stock, or take it away with a negative quantity. */
-    public function moveStock(User $user, string $type, int $quantity, ?string $note = null, ?float $unitCost = null, ?string $document = null): StockMovement
+    public function moveStock(User $user, string $type, int $quantity, ?string $note = null, ?float $unitCost = null, ?string $document = null, bool $mayGoBelowZero = false): StockMovement
     {
-        return $this->changeStock($user, $type, fn () => $quantity, $note, $unitCost, $document);
+        return $this->changeStock($user, $type, fn () => $quantity, $note, $unitCost, $document, $mayGoBelowZero);
     }
 
     /** Set the stock to what was counted on the shelf. */
@@ -101,9 +109,9 @@ class ProductSize extends Model
      * @param  callable(int): int  $change  Gets the current stock, returns how much to add.
      * @param  ?float  $unitCost  The product's average cost when left out.
      */
-    private function changeStock(User $user, string $type, callable $change, ?string $note, ?float $unitCost = null, ?string $document = null): StockMovement
+    private function changeStock(User $user, string $type, callable $change, ?string $note, ?float $unitCost = null, ?string $document = null, bool $mayGoBelowZero = false): StockMovement
     {
-        return DB::transaction(function () use ($user, $type, $change, $note, $unitCost, $document) {
+        return DB::transaction(function () use ($user, $type, $change, $note, $unitCost, $document, $mayGoBelowZero) {
             // Lock the row, so two people can't both use the last item.
             $stock = (int) self::whereKey($this->id)->lockForUpdate()->value('stock');
             $quantity = $change($stock);
@@ -112,8 +120,9 @@ class ProductSize extends Model
                 throw ValidationException::withMessages(['quantity' => 'This matches the current stock, so there is nothing to change.']);
             }
 
-            if ($stock + $quantity < 0) {
-                throw ValidationException::withMessages(['quantity' => "Only {$stock} in stock."]);
+            // Adding is always fine, also when it isn't enough to get back to zero.
+            if (! $mayGoBelowZero && $quantity < 0 && $stock + $quantity < 0) {
+                throw ValidationException::withMessages(['quantity' => 'Only '.max(0, $stock).' in stock.']);
             }
 
             $this->stock = $stock + $quantity;

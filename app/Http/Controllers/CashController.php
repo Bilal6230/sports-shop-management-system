@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Activity;
 use App\Models\CashAccount;
 use App\Models\CashTransfer;
+use App\Models\Sale;
 use App\Support\CashLedger;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -185,9 +186,9 @@ class CashController extends Controller
                     $prefix = strtoupper($match[1]);
                     $types = array_keys(array_filter(CashLedger::REFERENCES, fn (string $format) => ! $prefix || str_starts_with($format, $prefix)));
                     $query->orWhere(fn (Builder $query) => $query->whereIn('type', $types)->where('reference_id', (int) $match[2]));
-                    if ($prefix === 'INV') {
-                        $query->orWhere('sale_id', (int) $match[2]);
-                    }
+                }
+                if (! ctype_digit($word)) {
+                    $query->orWhere(fn (Builder $query) => Sale::whereInvoice($query, $word, 'sale_number'));
                 }
             });
         }

@@ -1,7 +1,7 @@
 {{-- The report itself. This block is also what prints. --}}
 <div id="print-area" class="space-y-4 print:space-y-3 print:text-black">
     <div class="hidden print:block">
-        <p class="text-lg font-bold">{{ config('shop.name') }}</p>
+        <p class="text-lg font-bold">{{ setting('shop.name') }}</p>
         <p class="text-sm"><span x-text="titles[report]"></span> report · <span x-text="rangeLabel"></span> · printed <span x-text="new Date().toLocaleString('en-PK')"></span></p>
     </div>
 

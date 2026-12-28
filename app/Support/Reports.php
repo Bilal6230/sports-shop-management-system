@@ -181,7 +181,7 @@ final class Reports
                 'adjusted' => $sum('found', 'count'),
                 'closing' => $closing,
                 'status' => match (true) {
-                    $stock === 0 => 'Out of stock',
+                    $stock <= 0 => 'Out of stock',
                     // One size running out matters, even when the others are fine.
                     $product->allSizes->where('is_active', true)->contains(fn (ProductSize $size) => $size->stock <= $product->min_stock) => 'Low stock',
                     default => 'Available',
@@ -221,7 +221,7 @@ final class Reports
     /** @return array<string, mixed> */
     public function valuation(): array
     {
-        $products = Product::withSum('allSizes as stock', 'stock')->get()->filter(fn (Product $product) => $product->is_active || $product->stock > 0)->groupBy('category_id');
+        $products = Product::withSum('allSizes as stock', 'stock')->get()->filter(fn (Product $product) => $product->is_active || $product->stock != 0)->groupBy('category_id');
 
         $rows = Category::orderBy('id')->get()->map(function (Category $category) use ($products) {
             $list = $products[$category->id] ?? collect();

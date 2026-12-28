@@ -67,7 +67,7 @@ class ScreensTest extends TestCase
             ->assertSee('Cashier discount limit')
             ->assertSee('Payment accounts')
             ->assertSee('Change password')
-            ->assertSee(config('shop.name'));
+            ->assertSee(setting('shop.name'));
 
         $this->get('/settings?section=receipt')->assertOk()->assertViewHas('section', 'receipt');
     }

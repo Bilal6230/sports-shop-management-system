@@ -104,6 +104,9 @@ export const RANGES = { today: 0, '7d': 6, '14d': 13, '30d': 29, '90d': 89, all:
 
 export const inRange = (iso, range) => RANGES[range] === null || RANGES[range] === undefined || daysAgo(iso) <= RANGES[range];
 
+// How wide a receipt is printed on each paper from Settings: what the printer can reach, not the whole roll.
+export const PAPERS = { '58mm': 'w-[48mm] text-[10px]', '80mm': 'w-[72mm] text-[11px]', A4: 'w-[180mm] text-[13px]' };
+
 // Open the print window once the pictures on the page to print (the shop logo) have loaded.
 export async function printPage() {
     const images = [...document.querySelectorAll('#print-area img')];

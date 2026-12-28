@@ -15,7 +15,7 @@ The client approved the screens, so each module is now moving from dummy data to
 | B5 | Sales history: returns, exchanges, refunds, cancelling a sale | Live |
 | B6 | Expenses by category, account balances and transactions, transfers, starting balances | Live |
 | B7 | Dashboard and all reports, added up from the real records | Live |
-| Next | Shop settings | The screen can't save yet |
+| B8 | Shop settings: shop details and logo, receipts and invoice numbers, sales rules, payment accounts | Live |
 
 ### Screens (Stage A)
 
@@ -90,7 +90,7 @@ The owner adds everyone else in Staff Management.
 - Goods come back at what was really paid. A bill discount is shared by value, and the refunds of a whole bill add up to exactly its total.
 - New goods follow the POS price rules, at the bill's own price list. Another size of the same product may keep the price the customer paid.
 - Goods marked as damaged are recorded as returned and then as damaged, so they don't go back on sale. The average cost doesn't change.
-- After `SaleReturn::DAYS` (7) days only the owner can take goods back.
+- After the return window in Settings (7 days to start with) only the owner can take goods back.
 - A sale can be cancelled on the day it was made, with a reason: by whoever made it, or by staff with `sales.cancel`. Not once something was returned.
 - Refunds are `sale_payments` below zero. Leave out the payments of cancelled sales when adding up money.
 - The lists are searched and paged on the server (`/sales/list`).
@@ -112,6 +112,18 @@ The owner adds everyone else in Staff Management.
 - Gross profit is net sales minus the average cost at the time of each sale. Net profit also takes off expenses and the cost of damaged and lost stock. The two are always shown apart, on the dashboard and in Profit & loss. Stock found or corrected in a count doesn't change the profit, because a first count would look like income.
 - The dashboard compares with yesterday, last week or last month up to the same moment, so half a day is never compared with a whole one.
 - Units and stock per product add up its sizes. The dashboard's low-stock numbers count each size, like the Inventory page.
+
+## Shop settings
+
+- Read a setting with `setting('shop.name')`. The owner's values are in the `settings` table, one row for each section. Anything never saved comes from `defaults` in `config/shop.php`.
+- `ShopSettings::save()` writes everything together and puts what changed in the staff activity log.
+- A bill keeps its number and prefix in `sales.number` and `sales.invoice`. The next number is the `next_invoice` row, which each sale locks, and it can only go up. Changing the prefix doesn't touch older bills, and searching finds both.
+- The server checks the sales rules on every new bill. A bill sent again after a lost connection still gets its answer, even if a rule changed in between.
+- The cashier discount limit only counts for roles without "Bargain down to cost price". Cashiers have that permission to start with, and the screen says so.
+- Only sales and exchanges can take stock below zero, and only when the owner allows it. Goods sold that way don't count in the average cost of the next purchase.
+- An account that is turned off takes no new payments or refunds at the counter. It stays in Cash Management, Expenses, reports and filters.
+- An uploaded logo is stored in `storage/app/private/logo`, so back up that folder together with the database.
+- An open POS picks up new rules and accounts by itself within 5 minutes. The receipt's text and paper size show after a reload.
 
 ## Staff roles
 
@@ -147,7 +159,8 @@ What each role can do is stored in the database and edited by the owner in Staff
 ```
 app/Support/Permissions.php    Everything a role can be allowed to do
 app/View/Components/Icon.php   Inline Lucide icons (<x-icon name="..."/>)
-config/shop.php                Shop details and sidebar navigation
+config/shop.php                Sidebar navigation and the default settings
+app/Support/ShopSettings.php   What the owner set on the Settings page
 resources/css/app.css          Design tokens and base styles
 resources/js/                  Alpine stores, POS logic, charts
 resources/views/components/ui  Reusable UI components (button, modal, input, ...)

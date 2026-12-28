@@ -2,12 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SettingsRequest;
 use App\Models\CashAccount;
+use App\Models\Role;
 use App\Support\Device;
+use App\Support\ShopSettings;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class SettingsController extends Controller
 {
@@ -33,6 +40,8 @@ class SettingsController extends Controller
             'sections' => $sections,
             'section' => array_key_exists($request->query('section', ''), $sections) ? $request->query('section') : array_key_first($sections),
             'devices' => $this->devices($request),
+            'limitedRoles' => Role::where('is_locked', false)->get()->filter(fn (Role $role) => $role->allows('pos.sell') && ! $role->allows('pos.discount'))->pluck('name')->all(),
+            'originalLogo' => ['logo' => asset(config('shop.logo')), 'logo_receipt' => asset(config('shop.logo_receipt'))],
         ]);
     }
 
@@ -65,54 +74,62 @@ class SettingsController extends Controller
         return [$current, ...$others];
     }
 
-    /**
-     * Demo values until the settings table exists, except the starting balances.
-     *
-     * @return array<string, array<string, mixed>>
-     */
+    /** Save the sections that changed. */
+    public function update(SettingsRequest $request, ShopSettings $settings): JsonResponse
+    {
+        $changes = $request->changes();
+        $oldLogo = $newLogo = $settings->get('shop.logo');
+
+        if ($request->has('logo')) {
+            $newLogo = $request->filled('logo') ? $settings->storeLogo(...$request->logo()) : null;
+            $changes['shop']['logo'] = $newLogo;
+        }
+
+        try {
+            $settings->save($request->user(), $changes, $request->nextInvoice());
+        } catch (Throwable $e) {
+            $settings->deleteLogo($newLogo === $oldLogo ? null : $newLogo);
+            throw $e;
+        }
+        $settings->deleteLogo($newLogo === $oldLogo ? null : $oldLogo);
+
+        return response()->json(['settings' => $this->shopSettings()]);
+    }
+
+    /** The uploaded logo. The sign-in screen shows it too, so it's open to everyone. */
+    public function logo(string $file): StreamedResponse
+    {
+        $path = ShopSettings::logoPath($file);
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        // A new logo gets a new name, so browsers can keep this one.
+        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'public, max-age=31536000, immutable', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** @return array<string, array<string, mixed>> */
     private function shopSettings(): array
     {
+        $settings = app(ShopSettings::class);
+        $values = $settings->all();
         $openings = CashAccount::openings();
 
         return [
             'shop' => [
-                'name' => config('shop.name'),
-                'tagline' => 'Cricket, football & fitness gear',
-                'address' => config('shop.address'),
-                'phone' => config('shop.phone'),
-                'email' => '',
-                'ntn' => '',
-                'logo' => asset(config('shop.logo')),
-                'logo_receipt' => asset(config('shop.logo_receipt')),
+                ...$values['shop'],
+                'logo' => $settings->logoUrl(),
+                'logo_receipt' => $settings->receiptLogoUrl(),
+                'logo_small' => $settings->smallLogoUrl(),
+                'logo_uploaded' => $values['shop']['logo'] !== null,
             ],
-            'receipt' => [
-                'paper' => '80mm',
-                'prefix' => 'INV-',
-                'next_number' => 1288,
-                'show_logo' => true,
-                'show_cashier' => true,
-                'show_address' => true,
-                'footer' => config('shop.invoice_footer'),
-                'auto_print' => true,
-            ],
-            'sales' => [
-                'max_discount' => 10,
-                'allow_wholesale' => true,
-                'return_days' => 7,
-                'allow_negative_stock' => false,
-                'low_stock_default' => 5,
-            ],
+            'receipt' => [...$values['receipt'], 'next_number' => $settings->nextInvoice()],
+            'sales' => $values['sales'],
             'payments' => collect(CashAccount::ALL)->map(fn ($meta, $key) => [
                 'label' => $meta['label'],
                 'icon' => $meta['icon'],
                 'enabled' => true,
+                'details' => '',
+                ...$values['payments'][$key] ?? [],
                 'opening' => $openings[$key],
-                'details' => match ($key) {
-                    'Bank' => 'Meezan Bank · 0123 4567 8901',
-                    'JazzCash' => '0300 1234567',
-                    'Easypaisa' => '0300 1234567',
-                    default => '',
-                },
                 'locked' => $key === 'Cash',
             ])->all(),
         ];

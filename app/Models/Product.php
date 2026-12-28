@@ -14,9 +14,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['code', 'name', 'category_id', 'brand_id', 'average_cost', 'retail_price', 'wholesale_price', 'min_stock', 'is_active'])]
 class Product extends Model
 {
-    /** How far staff without the "Bargain down to cost price" permission can go. Moves to Settings → Sales rules. */
-    public const MAX_DISCOUNT_PERCENT = 10;
-
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -68,10 +65,12 @@ class Product extends Model
     /**
      * The lowest price per item this seller may agree to. Nobody bargains below
      * cost, but a price that is itself below cost can still be charged in full.
+     * Without the "Bargain down to cost price" permission, the cashier discount
+     * limit of the Settings page counts too.
      */
     public function floorPrice(User $seller, int $price): int
     {
-        $limit = $seller->hasPermission('pos.discount') ? 0 : (int) ceil($price * (100 - self::MAX_DISCOUNT_PERCENT) / 100);
+        $limit = $seller->hasPermission('pos.discount') ? 0 : (int) ceil($price * (100 - setting('sales.max_discount')) / 100);
 
         return min($price, max((int) ceil($this->average_cost), $limit));
     }

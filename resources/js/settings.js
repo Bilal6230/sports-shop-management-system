@@ -2,9 +2,8 @@
  * Settings: shop profile, invoice & receipt, sales rules, payment accounts
  * and the signed-in user's own account.
  *
- * My account is live. The shop sections are still a preview: their changes stay
- * in the browser until the settings table exists. Staff who can't change shop
- * settings only get their own account, so the other sections may be missing.
+ * Only the sections that changed are sent. Staff who can't change shop settings
+ * only get their own account, so the other sections may be missing.
  */
 import { rs, send, when } from './helpers';
 import { strength, STRENGTH_LABELS } from './staff';
@@ -18,7 +17,7 @@ const SAMPLE_LINES = [
     { name: 'Tape Tennis Ball (6 pack)', qty: 2, price: 650 },
 ];
 
-export default function settingsPage({ settings, section, devices }) {
+export default function settingsPage({ settings, section, devices, originalLogo }) {
     return {
         section,
         saved: clone(settings),
@@ -59,15 +58,18 @@ export default function settingsPage({ settings, section, devices }) {
             if (!this.s.shop) return e;
 
             const shop = this.s.shop;
+            const whole = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
             if (!shop.name.trim()) e.name = 'The shop name is printed on every receipt.';
             if (!shop.phone.trim()) e.phone = 'Add a phone number customers can call.';
             if (shop.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(shop.email)) e.email = 'This doesn’t look like an email address.';
             const r = this.s.receipt;
-            if (!/^[A-Z0-9-]{1,8}$/i.test(r.prefix)) e.prefix = 'Use up to 8 letters, numbers or dashes.';
-            if (!(Number(r.next_number) >= this.saved.receipt.next_number)) e.next_number = `Must be ${this.saved.receipt.next_number} or higher so invoice numbers never repeat.`;
-            const d = Number(this.s.sales.max_discount);
-            if (!(d >= 0 && d <= 100)) e.max_discount = 'Enter a percentage from 0 to 100.';
-            if (!(Number(this.s.sales.return_days) >= 0)) e.return_days = 'Enter 0 or more days.';
+            if (!/^(?=.{1,8}$)[A-Z0-9-]*[A-Z-]$/i.test(r.prefix.trim())) e.prefix = 'Use up to 8 letters, numbers or dashes, ending with a letter or a dash.';
+            if (!whole(r.next_number, 99999999)) e.next_number = 'Enter a whole number, up to 99,999,999.';
+            else if (!(r.next_number >= this.saved.receipt.next_number)) e.next_number = `Must be ${this.saved.receipt.next_number} or higher so invoice numbers never repeat.`;
+            const rules = this.s.sales;
+            if (!whole(rules.max_discount, 100)) e.max_discount = 'Enter a whole percentage from 0 to 100.';
+            if (!whole(rules.return_days, 3650)) e.return_days = 'Enter a whole number of days, 0 or more.';
+            if (!whole(rules.low_stock_default, 100000)) e.low_stock_default = 'Enter a whole number, 0 or more.';
             return e;
         },
 
@@ -80,18 +82,60 @@ export default function settingsPage({ settings, section, devices }) {
                 this.toast('Fix the highlighted fields first.', 'error');
                 return;
             }
-            const previewed = Object.keys(this.s).some((key) => key !== 'account' && this.sectionDirty(key));
+            if (this.saving) return;
+            this.saving = true;
+            if (this.sectionDirty('account')) await this.saveName();
+            if (Object.keys(this.s).some((key) => key !== 'account' && this.sectionDirty(key))) await this.saveShop();
+            this.saving = false;
+        },
 
-            if (this.sectionDirty('account')) {
-                this.saving = true;
-                const { data, message } = await send('PATCH', '/account', { name: this.s.account.name });
-                this.saving = false;
-                if (!data) return this.toast(message, 'error');
-                this.s.account.name = data.name;
-                this.toast('Your name was saved.');
+        async saveName() {
+            const { data, message } = await send('PATCH', '/account', { name: this.s.account.name });
+            if (!data) return this.toast(message, 'error');
+            this.s.account.name = data.name;
+            this.saved.account = clone(this.s.account);
+            this.toast('Your name was saved.');
+        },
+
+        async saveShop() {
+            const { data, message } = await send('PUT', '/settings', this.changes());
+            if (!data) return this.toast(message, 'error');
+            for (const [key, values] of Object.entries(data.settings)) {
+                this.s[key] = values;
+                this.saved[key] = clone(values);
             }
-            this.saved = clone(this.s);
-            if (previewed) this.toast('Preview only: shop settings aren’t stored yet.', 'warning');
+            this.updateSidebar();
+            this.toast('Settings saved.');
+        },
+
+        // The rest of the page was drawn with the old name and logo.
+        updateSidebar() {
+            const { name, tagline, logo_small } = this.s.shop;
+            document.querySelector('[data-shop-name]').textContent = name;
+            document.querySelector('[data-shop-tagline]').textContent = tagline || 'Management System';
+            document.querySelector('[data-shop-logo]').src = logo_small;
+        },
+
+        /** What the server needs: the sections that changed, without what is only shown here. */
+        changes() {
+            const { shop, receipt, sales, payments } = this.s;
+            const body = {};
+            if (this.sectionDirty('shop')) {
+                const { logo, logo_receipt, logo_small, logo_uploaded, ...details } = shop;
+                body.shop = details;
+                if (logo !== this.saved.shop.logo) body.logo = logo_uploaded ? logo : null;
+            }
+            if (this.sectionDirty('receipt')) {
+                // Other counters may have used this number by now, so it's only sent when it was changed here.
+                const { next_number, ...rest } = receipt;
+                body.receipt = next_number === this.saved.receipt.next_number ? rest : receipt;
+            }
+            if (this.sectionDirty('sales')) body.sales = sales;
+            if (this.sectionDirty('payments')) {
+                const open = Object.entries(payments).filter(([, account]) => !account.locked);
+                body.payments = Object.fromEntries(open.map(([name, { enabled, details }]) => [name, { enabled, details }]));
+            }
+            return body;
         },
 
         discard() {
@@ -107,30 +151,25 @@ export default function settingsPage({ settings, section, devices }) {
         pickLogo(event) {
             const file = event.target.files[0];
             if (!file) return;
-            if (!file.type.startsWith('image/')) return this.toast('Choose an image file (PNG or JPG).', 'error');
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return this.toast('Choose an image file (PNG, JPG or WebP).', 'error');
             if (file.size > 1024 * 1024) return this.toast('The logo must be smaller than 1 MB.', 'error');
             const reader = new FileReader();
             reader.onload = () => {
-                this.s.shop.logo = reader.result;
-                this.s.shop.logo_receipt = null; // it was drawn for the old logo
+                // The black and white receipt version was drawn for the original logo.
+                Object.assign(this.s.shop, { logo: reader.result, logo_receipt: reader.result, logo_uploaded: true });
             };
             reader.readAsDataURL(file);
             event.target.value = '';
         },
 
-        get shopInitials() {
-            return this.s.shop.name
-                .split(' ')
-                .filter(Boolean)
-                .slice(0, 2)
-                .map((w) => w[0].toUpperCase())
-                .join('');
+        useOriginalLogo() {
+            Object.assign(this.s.shop, originalLogo, { logo_uploaded: false });
         },
 
         // ---- Receipt preview ------------------------------------------------
 
         get previewInvoice() {
-            return this.s.receipt.prefix + String(this.s.receipt.next_number).padStart(5, '0');
+            return this.s.receipt.prefix.trim().toUpperCase() + String(this.s.receipt.next_number).padStart(5, '0');
         },
 
         get previewTotal() {
@@ -146,6 +185,11 @@ export default function settingsPage({ settings, section, devices }) {
         },
 
         // ---- Payment accounts -----------------------------------------------
+
+        // Printed on receipts, so customers know where to send money.
+        get printedAccounts() {
+            return Object.entries(this.s.payments).filter(([, a]) => a.enabled && a.details?.trim());
+        },
 
         get enabledAccounts() {
             return Object.values(this.s.payments).filter((a) => a.enabled).length;

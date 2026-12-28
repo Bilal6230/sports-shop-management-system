@@ -72,7 +72,7 @@
 
                     <footer class="space-y-2 border-t border-zinc-100 p-4 dark:border-zinc-800">
                         @can('sales.return')
-                            <p x-show="viewing.too_old && left(viewing)" class="text-xs text-zinc-500">This bill is more than {{ App\Models\SaleReturn::DAYS }} days old, so only the owner can return or exchange it.</p>
+                            <p x-show="viewing.too_old && left(viewing)" class="text-xs text-zinc-500">{{ App\Models\Sale::tooOldMessage() }}</p>
                         @endcan
                         <div class="grid gap-2 {{ auth()->user()->can('sales.return') ? 'grid-cols-3' : '' }}">
                             <x-ui.button variant="secondary" icon="printer" x-on:click="reprint(viewing)">Reprint</x-ui.button>

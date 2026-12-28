@@ -9,6 +9,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
 use App\Models\User;
+use App\Support\ShopSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,22 +22,17 @@ class PosController extends Controller
         $user = $request->user();
 
         return view('pages.pos', [
-            'products' => $this->catalogue($user),
+            ...$this->state($user),
             'categories' => Category::orderBy('id')->get(['id', 'name', 'icon', 'tone'])->toArray(),
-            'accounts' => SalePayment::ACCOUNTS,
-            'seller' => [
-                'canSeeMargin' => $user->hasPermission('pos.margin'),
-                'canGoToCost' => $user->hasPermission('pos.discount'),
-                'canSellWholesale' => $user->hasPermission('pos.wholesale'),
-                'maxDiscountPercent' => Product::MAX_DISCOUNT_PERCENT,
-            ],
+            'paper' => setting('receipt.paper'),
+            'autoPrint' => setting('receipt.auto_print'),
         ]);
     }
 
-    /** The current prices and stock, for a POS that has been open for a while. */
+    /** The current prices, stock and sales rules, for a POS that has been open for a while. */
     public function products(Request $request): JsonResponse
     {
-        return response()->json(['products' => $this->catalogue($request->user())]);
+        return response()->json($this->state($request->user()));
     }
 
     public function store(Request $request): JsonResponse
@@ -59,7 +55,27 @@ class PosController extends Controller
 
         $sale = Sale::record($user, $data);
 
-        return response()->json(['sale' => $this->receipt($sale), 'products' => $this->catalogue($user)]);
+        return response()->json(['sale' => $this->receipt($sale), ...$this->state($user)]);
+    }
+
+    /**
+     * Everything on the POS that can change while it's open.
+     *
+     * @return array<string, mixed>
+     */
+    private function state(User $user): array
+    {
+        return [
+            'products' => $this->catalogue($user),
+            'accounts' => app(ShopSettings::class)->openAccounts(),
+            'seller' => [
+                'canSeeMargin' => $user->hasPermission('pos.margin'),
+                'canGoToCost' => $user->hasPermission('pos.discount'),
+                'canSellWholesale' => $user->hasPermission('pos.wholesale') && setting('sales.allow_wholesale'),
+                'canOversell' => setting('sales.allow_negative_stock'),
+                'maxDiscountPercent' => setting('sales.max_discount'),
+            ],
+        ];
     }
 
     /**

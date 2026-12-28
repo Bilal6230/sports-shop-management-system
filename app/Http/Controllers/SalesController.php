@@ -8,6 +8,7 @@ use App\Models\SaleItem;
 use App\Models\SalePayment;
 use App\Models\SaleReturn;
 use App\Models\User;
+use App\Support\ShopSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,6 +36,9 @@ class SalesController extends Controller
             'config' => [
                 'tab' => in_array($request->query('tab'), ['returns', 'exchanges'], true) ? $request->query('tab') : 'sales',
                 'accounts' => SalePayment::ACCOUNTS,
+                'openAccounts' => app(ShopSettings::class)->openAccounts(),
+                'canOversell' => setting('sales.allow_negative_stock'),
+                'paper' => setting('receipt.paper'),
                 'reasons' => SaleReturn::REASONS,
                 'canWholesale' => $request->user()->hasPermission('pos.wholesale'),
             ],
@@ -58,7 +62,7 @@ class SalesController extends Controller
             foreach ($this->words($request) as $word) {
                 $query->where(fn (Builder $query) => $query
                     ->where('id', $this->number($word, 'RET|EXC'))
-                    ->orWhere('sale_id', $this->number($word, 'INV'))
+                    ->orWhereHas('sale', fn (Builder $query) => Sale::whereInvoice($query, $word))
                     ->orWhereLike('reason', "%{$word}%")
                     ->orWhereHas('items.saleItem', fn (Builder $query) => $this->whereItem($query, $word))
                     ->orWhereHas('issued', fn (Builder $query) => $this->whereItem($query, $word)));
@@ -197,7 +201,7 @@ class SalesController extends Controller
         // Every word must match something, so "running 42 ali" works.
         foreach ($this->words($request) as $word) {
             $query->where(fn (Builder $query) => $query
-                ->where('id', $this->number($word, 'INV'))
+                ->where(fn (Builder $query) => Sale::whereInvoice($query, $word))
                 ->orWhereHas('user', fn (Builder $query) => $query->whereLike('name', "%{$word}%"))
                 ->orWhereHas('allItems', fn (Builder $query) => $this->whereItem($query, $word)));
         }
@@ -213,7 +217,7 @@ class SalesController extends Controller
         return preg_split('/[\s,]+/', $search, flags: PREG_SPLIT_NO_EMPTY);
     }
 
-    /** The id in "INV-00012", "inv12" or "12", or 0 which no row has. */
+    /** The id in "RET-00012", "ret12" or "12", or 0 which no row has. */
     private function number(string $word, string $prefixes): int
     {
         return preg_match("/^(?:(?:{$prefixes})-?)?0*(\d{1,12})$/i", $word, $match) ? (int) $match[1] : 0;

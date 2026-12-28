@@ -4,7 +4,7 @@
  * The cart has one line for each size, because that's how stock is counted.
  * The server checks every price and the stock again when it saves the sale.
  */
-import { longDate, matchesWords, newToken, printPage, send } from './helpers';
+import { PAPERS, longDate, matchesWords, newToken, printPage, send } from './helpers';
 
 const MARGIN_KEY = 'ssms.pos.margin';
 
@@ -17,12 +17,12 @@ const REFRESH_EVERY = 5 * 60 * 1000;
  * "Bargain down to cost price" permission can go all the way to cost; others
  * stop at the cashier discount limit (Settings → Sales rules).
  */
-export default function pos({ products, accounts, seller }) {
+export default function pos({ products, accounts, seller, paper, autoPrint }) {
     return {
         products,
         seller,
         accounts,
-        maxDiscountPercent: seller.maxDiscountPercent,
+        PAPERS,
 
         // Cost and margin are hidden until switched on, because customers can see the screen.
         showMargin: false,
@@ -55,7 +55,7 @@ export default function pos({ products, accounts, seller }) {
         clearOpen: false,
         doneOpen: false,
         lastSale: null,
-        printSize: '80mm',
+        printSize: paper,
 
         init() {
             // Arriving from the command palette with ?search=CODE adds that product.
@@ -105,6 +105,11 @@ export default function pos({ products, accounts, seller }) {
             return this.priceMode === 'wholesale' ? product.wholesale_price : product.retail_price;
         },
 
+        // The owner can allow selling more than the system says is left.
+        canSell(size, units = 1) {
+            return this.seller.canOversell || size.stock >= units;
+        },
+
         inCart(product) {
             return this.cart.reduce((sum, line) => sum + (line.product.id === product.id ? line.qty : 0), 0);
         },
@@ -142,11 +147,19 @@ export default function pos({ products, accounts, seller }) {
         /** Take fresh prices and stock, and bring the bill in line with them. */
         async refresh() {
             const { data } = await send('GET', '/pos/products');
-            if (data) this.update(data.products);
+            if (data) this.update(data);
         },
 
         // Updates the products in place, because the tiles and the cart lines point at them.
-        update(fresh) {
+        update({ products: fresh, seller, accounts }) {
+            this.seller = seller;
+            this.accounts = accounts;
+            if (!accounts.includes(this.account)) this.account = 'Cash';
+            if (this.priceMode === 'wholesale' && !seller.canSellWholesale) {
+                this.priceMode = 'retail';
+                for (const line of this.cart) line.bargained = null;
+                this.toast('Wholesale prices were turned off, so this bill is at retail prices now.', 'warning');
+            }
             const byId = new Map(fresh.map((p) => [p.id, p]));
             for (const product of this.products) {
                 const next = byId.get(product.id);
@@ -164,12 +177,12 @@ export default function pos({ products, accounts, seller }) {
         checkCart() {
             for (const line of [...this.cart]) {
                 const sold = !line.product.gone && line.product.sizes.some((size) => size.id === line.id);
-                if (!sold || line.size.stock === 0) {
+                if (!sold || !this.canSell(line.size)) {
                     this.remove(line);
                     this.toast(`${line.name} was removed from the bill, because it’s ${sold ? 'sold out' : 'no longer on sale'}.`, 'warning');
                     continue;
                 }
-                if (line.qty > line.size.stock) this.setQty(line, line.qty);
+                if (!this.canSell(line.size, line.qty)) this.setQty(line, line.qty);
                 if (line.bargained !== null && (line.bargained >= this.price(line.product) || line.bargained < this.floorPrice(line))) {
                     line.bargained = null;
                     this.toast(`The price of ${line.product.name} changed, so its bargained price was removed.`, 'warning');
@@ -200,7 +213,7 @@ export default function pos({ products, accounts, seller }) {
 
         add(product, size) {
             const name = product.name + (size.name ? `, size ${size.name}` : '');
-            if (size.stock === 0) {
+            if (!this.canSell(size)) {
                 this.toast(`${name} is out of stock.`, 'error');
                 return;
             }
@@ -218,7 +231,7 @@ export default function pos({ products, accounts, seller }) {
         setQty(line, qty) {
             qty = Math.floor(Number(qty) || 0);
             if (qty <= 0) return this.remove(line);
-            if (qty > line.size.stock) {
+            if (!this.canSell(line.size, qty)) {
                 this.toast(`Only ${line.size.stock} in stock for ${line.name}.`, 'warning');
                 qty = line.size.stock;
             }
@@ -286,7 +299,7 @@ export default function pos({ products, accounts, seller }) {
         // (or past the user's limit), after any bargained line prices.
         get billRoom() {
             const floor = this.cart.reduce((sum, l) => sum + this.floorPrice(l) * l.qty, 0);
-            const limit = this.seller.canGoToCost ? Infinity : Math.floor((this.cart.reduce((sum, l) => sum + this.price(l.product) * l.qty, 0) * this.maxDiscountPercent) / 100) - this.lineSavings;
+            const limit = this.seller.canGoToCost ? Infinity : Math.floor((this.cart.reduce((sum, l) => sum + this.price(l.product) * l.qty, 0) * this.seller.maxDiscountPercent) / 100) - this.lineSavings;
             return Math.max(0, Math.min(this.subtotal - floor, limit));
         },
 
@@ -313,10 +326,10 @@ export default function pos({ products, accounts, seller }) {
             if (price > list) return `That's above the ${this.priceMode} price of ${this.rs(list)}.`;
             if (price < this.floorPrice(line)) {
                 if (this.seller.canSeeMargin && price < this.cost(line)) return `That's below the cost of ${this.rs(this.cost(line))}. You'd lose ${this.rs(this.cost(line) - price)} on each.`;
-                const limit = Math.ceil((list * (100 - this.maxDiscountPercent)) / 100);
+                const limit = Math.ceil((list * (100 - this.seller.maxDiscountPercent)) / 100);
                 return this.seller.canGoToCost || this.floorPrice(line) > limit
                     ? `The lowest price for this item is ${this.rs(this.floorPrice(line))}.`
-                    : `You can go down to ${this.rs(this.floorPrice(line))} (${this.maxDiscountPercent}% off). Ask a manager to go lower.`;
+                    : `You can go down to ${this.rs(this.floorPrice(line))} (${this.seller.maxDiscountPercent}% off). Ask a manager to go lower.`;
             }
             return null;
         },
@@ -383,7 +396,7 @@ export default function pos({ products, accounts, seller }) {
                 return `That takes the bill below cost. The most you can take off is ${this.rs(this.billRoom)}.`;
             }
             if (this.seller.canGoToCost) return `The most you can take off is ${this.rs(this.billRoom)}.`;
-            return `You can take off up to ${this.rs(this.billRoom)} (${this.maxDiscountPercent}% of the bill). Ask a manager for more.`;
+            return `You can take off up to ${this.rs(this.billRoom)} (${this.seller.maxDiscountPercent}% of the bill). Ask a manager for more.`;
         },
 
         applyDiscount() {
@@ -447,9 +460,10 @@ export default function pos({ products, accounts, seller }) {
             if (data) {
                 this.lastSale = data.sale;
                 this.clearCart();
-                this.update(data.products);
+                this.update(data);
                 this.payOpen = false;
                 this.doneOpen = true;
+                if (autoPrint) this.print(paper);
             } else {
                 // Most often the stock or a price changed, so show the bill as it is now.
                 this.payError = message;

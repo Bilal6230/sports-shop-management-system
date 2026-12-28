@@ -107,7 +107,8 @@ class Purchase extends Model
             foreach ($rows->groupBy(fn ($row) => $sizes[$row['size_id']]->product_id, preserveKeys: true)->sortKeys() as $productId => $lines) {
                 $product = $products[$productId];
                 $before = $product->average_cost;
-                $stock = $sizes->where('product_id', $productId)->sum('stock');
+                // Goods sold before they were entered are already gone, so they don't count.
+                $stock = $sizes->where('product_id', $productId)->sum(fn (ProductSize $size) => max(0, $size->stock));
                 $cost = $goods->only($lines->keys())->sum() + array_sum(array_intersect_key($shares, $lines->all()));
 
                 $product->update(['average_cost' => round(($stock * self::paisa($before) + $cost) / ($stock + $lines->sum('quantity')) / 100, 2)]);

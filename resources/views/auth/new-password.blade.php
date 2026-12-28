@@ -3,7 +3,7 @@
         <div class="w-full max-w-sm">
             <div class="flex items-center gap-3">
                 @include('layouts.partials.logo')
-                <p class="text-sm font-semibold">{{ config('shop.name') }}</p>
+                <p class="text-sm font-semibold">{{ setting('shop.name') }}</p>
             </div>
 
             <h1 class="mt-8 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">Choose your own password</h1>
