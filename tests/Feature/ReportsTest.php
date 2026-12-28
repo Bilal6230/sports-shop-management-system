@@ -125,6 +125,10 @@ class ReportsTest extends TestCase
         $this->travelTo('2026-03-18 15:00:00');
         $this->bringBack($sale, 0, 1, -1500);
 
+        // Sales History has the same totals, but the bill itself still shows what is left of it.
+        $this->getJson('/sales/list?tab=sales&range=7d')->assertJsonPath('summary.today', -1500)->assertJsonPath('summary.week', 1500)
+            ->assertJsonPath('rows.0.net', 1500)->assertJsonPath('sum', 1500);
+
         $rows = collect($this->report('sales', ['period' => 'week'])['rows'])->keyBy('period');
         $this->assertSame(['Wed, 18 Mar', 'Tue, 17 Mar', 'Mon, 16 Mar'], $rows->keys()->all());
         $this->assertEquals([3000, 1000], [$rows['Mon, 16 Mar']['net'], $rows['Mon, 16 Mar']['profit']]);
@@ -168,8 +172,12 @@ class ReportsTest extends TestCase
         $this->assertEquals([
             'Gross sales' => 3000, 'Less discounts and bargaining' => 0, 'Less returns' => -1500, 'Net sales' => 1500,
             'Cost of goods sold' => -1000, 'Gross profit' => 500, 'Rent' => -300, 'Food' => -50,
-            'Damaged and lost stock' => -1200, 'Total expenses and losses' => -1550, 'Net loss' => -1050,
+            'Damaged stock (1 unit)' => -1000, 'Lost or misplaced stock (2 units)' => -200, 'Total expenses and losses' => -1550, 'Net loss' => -1050,
         ], $amounts);
+        $this->assertSame(['Damaged and lost stock', 'Rs. 1,200', '240.0% of the gross profit', 'bad'], array_values($report['kpis'][3]));
+
+        $this->get('/dashboard')->assertSee('Lost or misplaced stock')->assertViewHas('net_profit', -1050.0)
+            ->assertViewHas('losses', ['damaged' => ['units' => 1, 'cost' => 1000.0], 'lost' => ['units' => 2, 'cost' => 200.0], 'cost' => 1200.0]);
     }
 
     public function test_stock_is_worked_back_to_the_period(): void
@@ -251,7 +259,7 @@ class ReportsTest extends TestCase
         }
 
         foreach (collect(ReportController::REPORTS)->flatMap(fn ($group) => $group)->keys() as $report) {
-            $this->assertCount(4, $this->report($report)['kpis'], $report);
+            $this->assertCount($report === 'profit' ? 5 : 4, $this->report($report)['kpis'], $report);
         }
         $this->get('/dashboard')->assertOk()->assertSee('No sales yet')->assertSee('No products yet.')->assertSee('Nothing sold this month yet.');
     }

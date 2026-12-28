@@ -108,8 +108,8 @@ final class Reports
         $sales = SalesFigures::total($this->period);
         $categories = $this->expensesByCategory();
         $expenses = $categories->sum('amount');
-        $lost = round(-(float) StockMovement::whereIn('type', ['damaged', 'lost'])->whereBetween('created_at', $this->period->times())->sum(DB::raw('quantity * unit_cost')), 2);
-        $net = round($sales['profit'] - $lost - $expenses, 2);
+        $losses = SalesFigures::losses($this->period);
+        $net = round($sales['profit'] - $losses['cost'] - $expenses, 2);
 
         $line = fn (string $label, int|float $amount, ?string $style = null) => [
             'label' => $label,
@@ -123,6 +123,7 @@ final class Reports
                 self::kpi('Net sales', rs($sales['net']), self::count($sales['invoices'], 'invoice')),
                 self::kpi('Gross profit', rs($sales['profit']), $sales['net'] > 0 ? self::percent($sales['profit'], $sales['net']).' of sales' : 'No sales', $sales['profit'] < 0 ? 'bad' : null),
                 self::kpi('Expenses', rs($expenses), self::count($categories->sum('count'), 'expense')),
+                self::kpi('Damaged and lost stock', rs($losses['cost']), $losses['cost'] > 0 && $sales['profit'] > 0 ? self::percent($losses['cost'], $sales['profit']).' of the gross profit' : self::count($losses['damaged']['units'] + $losses['lost']['units'], 'unit'), $losses['cost'] > 0 ? 'bad' : null),
                 self::kpi('Net profit', rs($net), $net >= 0 ? 'Profit for the period' : 'Loss for the period', $net >= 0 ? 'good' : 'bad'),
             ],
             'statement' => true,
@@ -141,11 +142,12 @@ final class Reports
                 $line('Gross profit', $sales['profit'], 'subtotal'),
                 ['label' => 'Expenses and losses', 'style' => 'heading'],
                 ...$categories->map(fn (array $category) => $line($category['label'], -$category['amount'])),
-                $line('Damaged and lost stock', -$lost),
-                $line('Total expenses and losses', -$expenses - $lost, 'subtotal'),
+                $line('Damaged stock ('.self::count($losses['damaged']['units'], 'unit').')', -$losses['damaged']['cost']),
+                $line('Lost or misplaced stock ('.self::count($losses['lost']['units'], 'unit').')', -$losses['lost']['cost']),
+                $line('Total expenses and losses', -$expenses - $losses['cost'], 'subtotal'),
                 $line($net >= 0 ? 'Net profit' : 'Net loss', $net, 'total'),
             ],
-            'note' => 'Cost of goods is the average cost at the time of each sale, with the bilti in it. Purchases are stock, not expenses, so they do not appear here. Stock found or corrected in a count does not change the profit.',
+            'note' => 'Cost of goods is the average cost at the time of each sale, with the bilti in it. Purchases are stock, not expenses, so they do not appear here. Damaged and lost stock is at its average cost, and includes what customers brought back damaged. Stock found or corrected in a count does not change the profit.',
         ];
     }
 
