@@ -2,29 +2,31 @@
     @php
         $hour = now()->hour;
         $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
-        $statusBadge = ['completed' => ['brand', 'Completed'], 'returned' => ['red', 'Returned'], 'exchanged' => ['violet', 'Exchanged']];
-        $maxBest = max(array_column($best_sellers, 'revenue'));
-        $stockHealthy = $stock['products'] - $stock['low'] - $stock['out'];
+        $healthy = $stock['items'] - $stock['low'] - $stock['out'];
     @endphp
 
     <div class="mx-auto max-w-[1440px] space-y-6">
         <x-ui.page-header :title="$greeting.', '.auth()->user()->name" description="Here is how the shop is doing today.">
             <x-slot:actions>
-                <div class="flex h-10 items-center rounded-(--radius-control) bg-zinc-100 p-1 text-sm dark:bg-zinc-900" x-data="{ range: 'today' }">
-                    @foreach (['today' => 'Today', 'week' => 'This week', 'month' => 'This month'] as $key => $label)
-                        <button type="button" x-on:click="range = '{{ $key }}'; {{ $key === 'today' ? '' : "\$store.toasts.push('Other periods arrive with live data in the backend stage.', { type: 'warning' })" }}" x-bind:class="range === '{{ $key }}' ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'" class="h-full rounded-lg px-3 font-medium transition">{{ $label }}</button>
+                <nav class="flex h-10 items-center rounded-(--radius-control) bg-zinc-100 p-1 text-sm dark:bg-zinc-900" aria-label="Period">
+                    @foreach ($periods as $key => $label)
+                        <a href="{{ route('dashboard', $key === 'today' ? [] : ['period' => $key]) }}" @if ($period === $key) aria-current="page" @endif @class([
+                            'flex h-full items-center rounded-lg px-3 font-medium transition',
+                            'bg-white text-zinc-950 shadow-sm dark:bg-zinc-700 dark:text-white' => $period === $key,
+                            'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400' => $period !== $key,
+                        ])>{{ $label }}</a>
                     @endforeach
-                </div>
+                </nav>
                 @can('pos.sell')<x-ui.button :href="route('pos')" icon="scan-barcode">New sale</x-ui.button>@endcan
             </x-slot:actions>
         </x-ui.page-header>
 
         {{-- KPIs --}}
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <x-ui.stat-card label="Today's sales" :value="rs($today['sales'])" icon="receipt-text" :change="$today['sales_change']" />
-            <x-ui.stat-card label="Today's profit" :value="rs($today['profit'])" icon="trending-up" :change="$today['profit_change']" />
-            <x-ui.stat-card label="Today's expenses" :value="rs($today['expenses'])" icon="wallet" :change="$today['expenses_change']" :invert="true" />
-            @can('cash.view')<x-ui.stat-card label="Cash balance" :value="rs($cash['total'])" icon="banknote" hint="Across 4 payment accounts" />@endcan
+            @foreach ([['net', 'sales', 'receipt-text'], ['profit', 'gross profit', 'trending-up'], ['expenses', 'expenses', 'wallet']] as [$key, $label, $icon])
+                <x-ui.stat-card :label="$whose.' '.$label" :value="rs($figures[$key]['value'])" :icon="$icon" :change="$figures[$key]['change']" :change-label="$figures[$key]['compared']" :hint="$figures[$key]['compared']" :invert="$key === 'expenses'" />
+            @endforeach
+            @if ($cash !== null)<x-ui.stat-card label="Cash balance" :value="rs(array_sum($cash))" icon="banknote" hint="Across {{ count($cash) }} payment accounts" />@endif
         </div>
 
         <div class="grid gap-6 xl:grid-cols-3">
@@ -65,7 +67,7 @@
                 <div class="flex items-start justify-between">
                     <div>
                         <h2 id="stock-title" class="text-base font-semibold text-zinc-950 dark:text-white">Stock overview</h2>
-                        <p class="text-sm text-zinc-500 dark:text-zinc-400">Valued at purchase cost</p>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400">At average cost, each size counted</p>
                     </div>
                     @can('inventory.adjust')<a href="{{ route('inventory') }}" class="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400">Inventory</a>@endcan
                 </div>
@@ -82,30 +84,30 @@
 
                 <div class="mt-6">
                     <div class="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
-                        <div class="bg-brand-500" style="width: {{ $stockHealthy / $stock['products'] * 100 }}%"></div>
-                        <div class="bg-amber-400" style="width: {{ $stock['low'] / $stock['products'] * 100 }}%"></div>
-                        <div class="bg-red-500" style="width: {{ $stock['out'] / $stock['products'] * 100 }}%"></div>
+                        <div class="bg-brand-500" style="width: {{ $healthy / max(1, $stock['items']) * 100 }}%"></div>
+                        <div class="bg-amber-400" style="width: {{ $stock['low'] / max(1, $stock['items']) * 100 }}%"></div>
+                        <div class="bg-red-500" style="width: {{ $stock['out'] / max(1, $stock['items']) * 100 }}%"></div>
                     </div>
                     <ul class="mt-4 space-y-2.5 text-sm">
-                        <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-brand-500"></span>In stock</span><span class="tabular font-medium">{{ $stockHealthy }} products</span></li>
-                        <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-amber-400"></span>Low stock</span><span class="tabular font-medium">{{ $stock['low'] }} products</span></li>
-                        <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-red-500"></span>Out of stock</span><span class="tabular font-medium">{{ $stock['out'] }} products</span></li>
+                        <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-brand-500"></span>In stock</span><span class="tabular font-medium">{{ $healthy }}</span></li>
+                        <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-amber-400"></span>Low stock</span><span class="tabular font-medium">{{ $stock['low'] }}</span></li>
+                        <li class="flex items-center justify-between"><span class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="size-2 rounded-full bg-red-500"></span>Out of stock</span><span class="tabular font-medium">{{ $stock['out'] }}</span></li>
                     </ul>
                 </div>
 
-                @can('cash.view')
+                @if ($cash !== null)
                 <div class="mt-auto pt-6">
                     <p class="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">Cash by account</p>
                     <ul class="grid grid-cols-2 gap-2">
-                        @foreach ($cash['accounts'] as $account)
+                        @foreach ($cash as $name => $amount)
                             <li class="rounded-xl bg-zinc-50 px-3 py-2.5 dark:bg-zinc-800/60">
-                                <p class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400"><x-icon :name="$account['icon']" class="size-3.5" />{{ $account['name'] }}</p>
-                                <p class="tabular mt-0.5 text-sm font-semibold">{{ rs($account['amount']) }}</p>
+                                <p class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400"><x-icon :name="App\Models\CashAccount::ALL[$name]['icon']" class="size-3.5" />{{ App\Models\CashAccount::ALL[$name]['label'] }}</p>
+                                <p @class(['tabular mt-0.5 text-sm font-semibold', 'text-red-600 dark:text-red-400' => $amount < 0])>{{ rs($amount) }}</p>
                             </li>
                         @endforeach
                     </ul>
                 </div>
-                @endcan
+                @endif
             </section>
         </div>
 
@@ -115,7 +117,7 @@
                 <div class="flex items-center justify-between px-5 pt-5 pb-3">
                     <div>
                         <h2 id="recent-title" class="text-base font-semibold text-zinc-950 dark:text-white">Recent sales</h2>
-                        <p class="text-sm text-zinc-500 dark:text-zinc-400">{{ $today['invoices'] }} invoices today</p>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400">{{ $invoices_today }} {{ Str::plural('invoice', $invoices_today) }} today</p>
                     </div>
                     <x-ui.button variant="secondary" size="sm" :href="route('sales')" icon-right="arrow-right">Sales history</x-ui.button>
                 </div>
@@ -133,18 +135,22 @@
                         </thead>
                         <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
                             @foreach ($recent_sales as $sale)
+                                @php [$statusLabel, $statusTone] = App\Models\Sale::STATUSES[$sale['status']]; @endphp
                                 <tr class="transition hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30">
                                     <td class="px-5 py-3"><span class="tabular font-medium text-zinc-900 dark:text-white">{{ $sale['invoice'] }}</span><span class="block text-xs text-zinc-500">{{ $sale['items'] }} {{ Str::plural('item', $sale['items']) }}</span></td>
                                     <td class="tabular px-3 py-3 text-zinc-600 dark:text-zinc-400">{{ $sale['time'] }}</td>
                                     <td class="px-3 py-3 text-zinc-600 dark:text-zinc-400">{{ $sale['payment'] }}</td>
                                     <td class="px-3 py-3 text-zinc-600 dark:text-zinc-400">{{ $sale['cashier'] }}</td>
-                                    <td class="px-3 py-3"><x-ui.badge :tone="$statusBadge[$sale['status']][0]" dot>{{ $statusBadge[$sale['status']][1] }}</x-ui.badge></td>
-                                    <td class="tabular px-5 py-3 text-right font-semibold text-zinc-900 dark:text-white">{{ rs($sale['total']) }}</td>
+                                    <td class="px-3 py-3"><x-ui.badge :tone="$statusTone" dot>{{ $statusLabel }}</x-ui.badge></td>
+                                    <td @class(['tabular px-5 py-3 text-right font-semibold', 'text-zinc-900 dark:text-white' => $sale['status'] !== 'cancelled', 'text-zinc-400 line-through' => $sale['status'] === 'cancelled'])>{{ rs($sale['total']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
+                @if (! $recent_sales)
+                    <x-ui.empty-state icon="receipt-text" title="No sales yet" description="Bills made at the POS show up here." />
+                @endif
             </section>
 
             {{-- Low stock --}}
@@ -154,26 +160,31 @@
                         <h2 id="low-title" class="text-base font-semibold text-zinc-950 dark:text-white">Low stock alerts</h2>
                         <p class="text-sm text-zinc-500 dark:text-zinc-400">At or below minimum stock</p>
                     </div>
-                    <x-ui.badge tone="red">{{ $stock['low'] + $stock['out'] }}</x-ui.badge>
+                    <x-ui.badge :tone="$stock['low'] + $stock['out'] ? 'red' : 'brand'">{{ $stock['low'] + $stock['out'] }}</x-ui.badge>
                 </div>
                 <ul class="mt-4 space-y-1">
-                    @foreach ($low_stock as $product)
+                    @forelse ($stock['short'] as $size)
                         <li class="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
                             <span @class([
                                 'grid size-9 shrink-0 place-items-center rounded-lg',
-                                'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400' => $product['stock'] === 0,
-                                'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400' => $product['stock'] > 0,
-                            ])><x-icon :name="$product['stock'] === 0 ? 'package-x' : 'triangle-alert'" /></span>
+                                'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400' => $size->stock === 0,
+                                'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400' => $size->stock > 0,
+                            ])><x-icon :name="$size->stock === 0 ? 'package-x' : 'triangle-alert'" /></span>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-zinc-900 dark:text-white">{{ $product['name'] }}</p>
-                                <p class="text-xs text-zinc-500 dark:text-zinc-400">Min {{ $product['min_stock'] }} · {{ $product['code'] }}</p>
+                                <p class="truncate text-sm font-medium text-zinc-900 dark:text-white">{{ $size->fullName() }}</p>
+                                <p class="text-xs text-zinc-500 dark:text-zinc-400">Min {{ $size->product->min_stock }} · {{ $size->product->code }}</p>
                             </div>
-                            <span @class(['tabular text-sm font-semibold', 'text-red-600 dark:text-red-400' => $product['stock'] === 0, 'text-amber-600 dark:text-amber-400' => $product['stock'] > 0])>
-                                {{ $product['stock'] === 0 ? 'Out' : $product['stock'].' left' }}
+                            <span @class(['tabular text-sm font-semibold', 'text-red-600 dark:text-red-400' => $size->stock === 0, 'text-amber-600 dark:text-amber-400' => $size->stock > 0])>
+                                {{ $size->stock === 0 ? 'Out' : $size->stock.' left' }}
                             </span>
                         </li>
-                    @endforeach
+                    @empty
+                        <li class="px-2 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ $stock['items'] ? 'Everything is above its minimum.' : 'No products yet.' }}</li>
+                    @endforelse
                 </ul>
+                @if ($stock['low'] + $stock['out'] > $stock['short']->count())
+                    @can('inventory.adjust')<a href="{{ route('inventory', ['stock' => 'low']) }}" class="mt-3 block px-2 text-xs font-medium text-brand-700 hover:underline dark:text-brand-400">See all in Inventory</a>@endcan
+                @endif
                 @can('purchases.manage')<x-ui.button variant="soft" class="mt-4 w-full" :href="route('purchases')" icon="truck">Record a purchase</x-ui.button>@endcan
             </section>
         </div>
@@ -185,10 +196,10 @@
                     <h2 id="best-title" class="text-base font-semibold text-zinc-950 dark:text-white">Best-selling products</h2>
                     <p class="text-sm text-zinc-500 dark:text-zinc-400">This month, by revenue</p>
                 </div>
-                <x-ui.button variant="ghost" size="sm" :href="route('reports')" icon-right="arrow-right">Reports</x-ui.button>
+                <x-ui.button variant="ghost" size="sm" :href="route('reports', ['report' => 'best'])" icon-right="arrow-right">Reports</x-ui.button>
             </div>
             <ol class="mt-4 grid gap-x-10 gap-y-4 md:grid-cols-2">
-                @foreach (collect($best_sellers)->sortByDesc('revenue')->values() as $i => $item)
+                @forelse ($best_sellers as $i => $item)
                     <li class="flex items-center gap-4">
                         <span class="tabular grid size-7 shrink-0 place-items-center rounded-lg bg-zinc-100 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{{ $i + 1 }}</span>
                         <div class="min-w-0 flex-1">
@@ -198,13 +209,15 @@
                             </div>
                             <div class="mt-1.5 flex items-center gap-3">
                                 <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                                    <div class="h-full rounded-full bg-brand-500" style="width: {{ $item['revenue'] / $maxBest * 100 }}%"></div>
+                                    <div class="h-full rounded-full bg-brand-500" style="width: {{ $item['revenue'] / $best_sellers[0]['revenue'] * 100 }}%"></div>
                                 </div>
                                 <p class="tabular shrink-0 text-right text-xs whitespace-nowrap text-zinc-500 dark:text-zinc-400">{{ $item['units'] }} sold · {{ $item['category'] }}</p>
                             </div>
                         </div>
                     </li>
-                @endforeach
+                @empty
+                    <li class="py-6 text-center text-sm text-zinc-500 md:col-span-2 dark:text-zinc-400">Nothing sold this month yet.</li>
+                @endforelse
             </ol>
         </section>
     </div>

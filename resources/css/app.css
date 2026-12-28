@@ -3,7 +3,6 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
-@source '../../app/Demo/*.php';
 
 @custom-variant dark (&:where(.dark, .dark *));
 

@@ -10,11 +10,11 @@ import {
     Tooltip,
     Filler,
 } from 'chart.js';
+import { rs } from './helpers';
 
 Chart.register(BarController, BarElement, LineController, LineElement, PointElement, CategoryScale, LinearScale, Tooltip, Filler);
 
-const rupees = (value) => `Rs. ${Math.round(value).toLocaleString('en-PK')}`;
-const compact = (value) => (value >= 1000 ? `${Math.round(value / 1000)}k` : value);
+const compact = (value) => (Math.abs(value) >= 1000 ? `${Math.round(value / 1000)}k` : value);
 
 /**
  * Daily sales (bars) with profit (line) for the dashboard.
@@ -88,7 +88,7 @@ export function salesTrendChart(points) {
                             cornerRadius: 8,
                             boxPadding: 4,
                             usePointStyle: true,
-                            callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${rupees(ctx.parsed.y)}` },
+                            callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${rs(ctx.parsed.y)}` },
                         },
                     },
                     scales: {
