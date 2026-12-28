@@ -126,12 +126,6 @@ class PrototypeScreensTest extends TestCase
         }
     }
 
-    public function test_expenses_page_lists_expenses_and_categories(): void
-    {
-        $this->get('/expenses')->assertOk()->assertSee('Add expense')->assertSee('Electricity')->assertViewHas('tab', 'expenses');
-        $this->get('/expenses?tab=categories')->assertOk()->assertViewHas('tab', 'categories');
-    }
-
     public function test_expenses_are_never_in_the_future(): void
     {
         $categories = array_column(DemoExpenses::categories(), 'id');
@@ -141,13 +135,6 @@ class PrototypeScreensTest extends TestCase
             $this->assertContains($expense['category_id'], $categories);
             $this->assertGreaterThan(0, $expense['amount']);
         }
-    }
-
-    public function test_cash_page_shows_balances_and_activity(): void
-    {
-        $this->get('/cash')->assertOk()->assertSee('Total recorded balance')->assertViewHas('account', '');
-        $this->get('/cash?account=Bank')->assertOk()->assertViewHas('account', 'Bank');
-        $this->get('/cash?account=Nope')->assertOk()->assertViewHas('account', '');
     }
 
     public function test_cash_ledger_balances_add_up_and_stay_positive(): void

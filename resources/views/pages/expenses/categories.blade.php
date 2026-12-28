@@ -7,13 +7,13 @@
                 </span>
                 <div class="flex gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
                     <button type="button" x-on:click="openCategory(c)" class="grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800" x-bind:aria-label="'Edit ' + c.name"><x-icon name="square-pen" /></button>
-                    <button type="button" x-on:click="catDelete = c" class="grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10" x-bind:aria-label="'Delete ' + c.name"><x-icon name="trash-2" /></button>
+                    <button type="button" x-on:click="askDeleteCategory(c)" class="grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10" x-bind:aria-label="'Delete ' + c.name"><x-icon name="trash-2" /></button>
                 </div>
             </div>
             <p class="mt-4 font-semibold text-zinc-950 dark:text-white" x-text="c.name"></p>
-            <p class="tabular mt-0.5 text-sm text-zinc-500"><span x-text="rs(sum(inMonth(0).filter(e => e.category_id === c.id)))"></span> this month</p>
+            <p class="tabular mt-0.5 text-sm text-zinc-500"><span x-text="rs(c.this_month)"></span> this month</p>
             <div class="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
-                <span><span class="tabular" x-text="countIn(c.id)"></span> expenses</span>
+                <span><span class="tabular" x-text="c.count"></span> <span x-text="c.count === 1 ? 'expense' : 'expenses'"></span></span>
                 <button type="button" x-on:click="openCreate(c.id)" class="font-medium text-brand-700 hover:underline dark:text-brand-400">Add expense</button>
             </div>
         </div>

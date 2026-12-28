@@ -27,6 +27,7 @@ final class Permissions
         'Money' => [
             'expenses.manage' => ['Record expenses', 'Pay rent, bills and other costs.'],
             'cash.view' => ['See cash balances', 'Shop cash, bank and wallet balances.'],
+            'cash.manage' => ['Move money between accounts', 'Record cash put in the bank, and set the starting balances.'],
             'reports.view' => ['See reports and profit', 'Dashboard, sales, profit & loss, stock value and more.'],
         ],
         'Admin' => [

@@ -19,6 +19,21 @@ export function when(iso) {
     return `${d.toLocaleDateString('en-PK', { day: 'numeric', month: 'short' })}, ${time}`;
 }
 
+// Today as YYYY-MM-DD, by this computer's own clock.
+export const today = () => {
+    const d = new Date();
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+};
+
+// For a day without a time, given as YYYY-MM-DD.
+export function dayLabel(day) {
+    const d = new Date(`${day}T00:00:00`);
+    const days = daysAgo(d);
+    if (days < 2) return days ? 'Yesterday' : 'Today';
+    const year = d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+    return d.toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year });
+}
+
 export const longDate = (iso) => new Date(iso).toLocaleString('en-PK', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 // Names one bill or return, so the server saves it once however often it's sent.

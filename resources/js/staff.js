@@ -16,6 +16,7 @@ export const ACTIVITY_TYPES = {
     product: { label: 'Products', icon: 'package', tone: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300' },
     purchase: { label: 'Purchases', icon: 'truck', tone: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300' },
     expense: { label: 'Expenses', icon: 'wallet', tone: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300' },
+    cash: { label: 'Cash', icon: 'banknote', tone: 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300' },
     login: { label: 'Sign-ins', icon: 'log-in', tone: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' },
     security: { label: 'Security', icon: 'shield-alert', tone: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300' },
     staff: { label: 'Staff changes', icon: 'users', tone: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' },

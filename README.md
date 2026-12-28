@@ -13,7 +13,8 @@ The client approved the screens, so each module is now moving from dummy data to
 | B3 | Purchases with bilti (freight), returns to parties, party khata | Live |
 | B4 | POS: real products and sizes, saved sales, receipts | Live |
 | B5 | Sales history: returns, exchanges, refunds, cancelling a sale | Live |
-| Next | Expenses, cash, reports, shop settings | Still on dummy data from `app/Demo` |
+| B6 | Expenses by category, account balances and transactions, transfers, starting balances | Live |
+| Next | Dashboard, reports, shop settings | Still on dummy data from `app/Demo` |
 
 ### Screens (Stage A)
 
@@ -71,7 +72,6 @@ The owner adds everyone else in Staff Management.
 - Bilti the shop pays a transporter isn't owed to the party. When the party paid it, it's on their bill and in their khata.
 - A party's balance is never stored. It's the old balance, plus bills, minus returns and payments (`Supplier::balance()`). Above zero, the shop owes the party.
 - Nothing is deleted: purchases, returns and payments are cancelled. A purchase can only be cancelled while its goods are in stock and nothing in it was bought again, because then the old average cost is still known.
-- Payments remember the account they came from (cash or bank), but account balances only change once Cash Management is live.
 
 ## POS and sales
 
@@ -93,6 +93,15 @@ The owner adds everyone else in Staff Management.
 - A sale can be cancelled on the day it was made, with a reason: by whoever made it, or by staff with `sales.cancel`. Not once something was returned.
 - Refunds are `sale_payments` below zero. Leave out the payments of cancelled sales when adding up money.
 - The lists are searched and paged on the server (`/sales/list`).
+
+## Expenses and cash
+
+- An account's balance is never stored. `CashLedger` reads every rupee straight from sale payments, party payments, bilti, expenses and transfers, so records from before this module count too, and anything cancelled drops out. A new kind of money needs a new part in `CashLedger::query()`.
+- Only what each account started with is stored (`cash_accounts.opening_balance`). On Cash Management the owner can type in what's in an account now, and the starting amount follows from it.
+- Money counts on the day it moved, which can be earlier than the day it was typed in.
+- Nothing is refused because an account is too low, since the money has already moved. The screens warn instead, and show a balance below zero in red.
+- A transfer between accounts isn't income or an expense. Transfers and starting balances need `cash.manage`, which only the owner has unless a role is given it.
+- Deleting an expense only marks it (`cancelled_at`). Changes and deletions are in the staff activity log.
 
 ## Staff roles
 
