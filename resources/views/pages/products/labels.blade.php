@@ -43,7 +43,7 @@
     <div id="label-sheet" x-bind:data-paper="labels.paper" aria-hidden="true">
         <template x-for="label in labelSheet" :key="label.key">
             <div class="label">
-                <p>{{ config('shop.name') }}</p>
+                <p>{{ setting('shop.name') }}</p>
                 <p class="font-semibold" x-text="label.name"></p>
                 <div x-html="label.svg" class="my-[0.5mm]"></div>
                 <p class="font-mono" x-text="label.barcode"></p>

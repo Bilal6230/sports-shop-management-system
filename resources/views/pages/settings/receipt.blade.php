@@ -15,7 +15,7 @@
             <div class="flex flex-wrap items-start gap-3">
                 <div class="space-y-1">
                     <label for="set-prefix" class="text-xs text-zinc-500">Prefix</label>
-                    <input id="set-prefix" x-model="s.receipt.prefix" class="field w-28 font-mono uppercase" x-bind:class="errors.prefix && 'border-red-400'">
+                    <input id="set-prefix" maxlength="8" x-model="s.receipt.prefix" class="field w-28 font-mono uppercase" x-bind:class="errors.prefix && 'border-red-400'">
                 </div>
                 <div class="space-y-1">
                     <label for="set-next" class="text-xs text-zinc-500">Next number</label>
@@ -50,20 +50,16 @@
         <div class="rounded-2xl bg-zinc-100 p-6 dark:bg-zinc-800/60">
             <div class="mx-auto bg-white px-5 py-6 font-mono text-[11px] leading-relaxed text-zinc-800 shadow-md transition-all" x-bind:class="previewWidth">
                 <div class="text-center">
-                    <img x-show="s.receipt.show_logo && s.shop.logo_receipt" x-bind:src="s.shop.logo_receipt" alt="" class="mx-auto mb-2 w-24">
-                    <span x-show="s.receipt.show_logo && ! s.shop.logo_receipt" class="mx-auto mb-2 grid size-10 place-items-center overflow-hidden rounded-lg bg-zinc-900 font-sans text-sm font-bold text-white">
-                        <img x-show="s.shop.logo" x-bind:src="s.shop.logo" alt="" class="size-full object-cover grayscale">
-                        <span x-show="! s.shop.logo" x-text="shopInitials"></span>
-                    </span>
+                    <img x-show="s.receipt.show_logo" x-bind:src="s.shop.logo_receipt" alt="" class="mx-auto mb-2 max-h-24 w-24 object-contain grayscale">
                     <p class="font-sans text-sm font-bold" x-text="s.shop.name || 'Shop name'"></p>
                     <p x-show="s.shop.tagline" x-text="s.shop.tagline"></p>
                     <template x-if="s.receipt.show_address">
-                        <div><p x-text="s.shop.address"></p><p x-text="'Tel: ' + s.shop.phone"></p></div>
+                        <div><p x-text="s.shop.address"></p><p x-text="'Tel: ' + s.shop.phone"></p><p x-show="s.shop.email" x-text="s.shop.email"></p></div>
                     </template>
                     <p x-show="s.shop.ntn" x-text="'NTN: ' + s.shop.ntn"></p>
                 </div>
                 <div class="my-3 border-t border-dashed border-zinc-400"></div>
-                <div class="flex justify-between"><span x-text="previewInvoice"></span><span x-text="previewDate"></span></div>
+                <div class="flex flex-wrap justify-between gap-x-2"><span class="whitespace-nowrap" x-text="previewInvoice"></span><span x-text="previewDate"></span></div>
                 <p x-show="s.receipt.show_cashier">Cashier: Ali R.</p>
                 <div class="my-3 border-t border-dashed border-zinc-400"></div>
                 <template x-for="l in lines" :key="l.name">
@@ -76,7 +72,9 @@
                 <div class="flex justify-between font-sans text-sm font-bold"><span>Total</span><span x-text="rs(previewTotal)"></span></div>
                 <div class="flex justify-between"><span>Paid (Cash)</span><span x-text="rs(6000)"></span></div>
                 <div class="flex justify-between"><span>Change</span><span x-text="rs(6000 - previewTotal)"></span></div>
-                <div class="my-3 border-t border-dashed border-zinc-400"></div>
+                <div x-show="printedAccounts.length" class="my-3 border-t border-dashed border-zinc-400"></div>
+                <template x-for="[name, account] in printedAccounts" :key="name"><p x-text="name + ': ' + account.details"></p></template>
+                <div x-show="s.receipt.footer" class="my-3 border-t border-dashed border-zinc-400"></div>
                 <p class="text-center whitespace-pre-line" x-text="s.receipt.footer"></p>
             </div>
         </div>

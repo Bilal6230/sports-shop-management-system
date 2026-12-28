@@ -29,10 +29,10 @@
                     <h3 class="flex items-center gap-2 text-sm font-medium text-zinc-700 dark:text-zinc-300"><x-icon name="shopping-cart" class="text-zinc-400" /> Customer takes instead</h3>
                     <div class="relative">
                         <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
-                        <input x-model="productQuery" autocomplete="off" class="field pl-9" placeholder="Scan, or search by product and size" aria-label="Add a product to give" x-on:keydown.enter.prevent="productMatches[0]?.stock && addIssued(productMatches[0])">
+                        <input x-model="productQuery" autocomplete="off" class="field pl-9" placeholder="Scan, or search by product and size" aria-label="Add a product to give" x-on:keydown.enter.prevent="productMatches[0] && canGive(productMatches[0]) && addIssued(productMatches[0])">
                         <ul x-show="productMatches.length" class="absolute inset-x-0 z-10 mt-1 overflow-hidden rounded-xl bg-white p-1 shadow-(--shadow-pop) ring-1 ring-zinc-900/5 dark:bg-zinc-800 dark:ring-white/10">
                             <template x-for="p in productMatches" :key="p.id">
-                                <li><button type="button" x-on:click="addIssued(p)" x-bind:disabled="! p.stock" class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-50 disabled:opacity-50 dark:hover:bg-zinc-700/50"><span class="truncate font-medium" x-text="p.name"></span><span class="tabular shrink-0 text-xs text-zinc-500" x-text="rs(listPrice(p)) + ' · ' + (p.stock ? p.stock + ' left' : 'out of stock')"></span></button></li>
+                                <li><button type="button" x-on:click="addIssued(p)" x-bind:disabled="! canGive(p)" class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-50 disabled:opacity-50 dark:hover:bg-zinc-700/50"><span class="truncate font-medium" x-text="p.name"></span><span class="tabular shrink-0 text-xs text-zinc-500" x-text="rs(listPrice(p)) + ' · ' + (p.stock > 0 ? p.stock + ' left' : 'out of stock')"></span></button></li>
                             </template>
                         </ul>
                     </div>
@@ -41,7 +41,7 @@
                             <li class="flex flex-wrap items-center gap-3 px-4 py-3">
                                 <div class="min-w-40 flex-1">
                                     <p class="text-sm font-medium" x-text="l.product.name"></p>
-                                    <p class="tabular text-xs text-zinc-500" x-text="'Price ' + rs(listPrice(l.product)) + ' · ' + l.product.stock + ' left'"></p>
+                                    <p class="tabular text-xs text-zinc-500" x-text="'Price ' + rs(listPrice(l.product)) + ' · ' + Math.max(0, l.product.stock) + ' left'"></p>
                                 </div>
                                 <label class="relative w-32">
                                     <span class="sr-only" x-text="'Agreed price of ' + l.product.name"></span>
@@ -51,7 +51,7 @@
                                 <div class="flex items-center rounded-lg border border-zinc-300 dark:border-zinc-700">
                                     <button type="button" x-on:click="l.qty > 1 ? l.qty-- : form.issued.splice(index, 1)" class="grid size-9 place-items-center text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800" x-bind:aria-label="'One less ' + l.product.name"><x-icon name="minus" /></button>
                                     <span class="tabular w-8 text-center text-sm font-semibold" x-text="l.qty"></span>
-                                    <button type="button" x-on:click="l.qty++" x-bind:disabled="l.qty >= l.product.stock" class="grid size-9 place-items-center text-zinc-500 hover:bg-zinc-50 disabled:opacity-40 dark:hover:bg-zinc-800" x-bind:aria-label="'One more ' + l.product.name"><x-icon name="plus" /></button>
+                                    <button type="button" x-on:click="l.qty++" x-bind:disabled="! canGive(l.product, l.qty + 1)" class="grid size-9 place-items-center text-zinc-500 hover:bg-zinc-50 disabled:opacity-40 dark:hover:bg-zinc-800" x-bind:aria-label="'One more ' + l.product.name"><x-icon name="plus" /></button>
                                 </div>
                             </li>
                         </template>
@@ -75,7 +75,7 @@
                         <label for="ret-account" class="text-sm font-medium text-zinc-700 dark:text-zinc-300" x-text="difference > 0 ? 'Customer pays by' : 'Give back by'"></label>
                         <div class="relative">
                             <select id="ret-account" x-model="form.account" class="field appearance-none pr-9">
-                                <template x-for="a in accounts" :key="a"><option x-bind:value="a" x-text="a" x-bind:selected="a === form.account"></option></template>
+                                <template x-for="a in openAccounts" :key="a"><option x-bind:value="a" x-text="a" x-bind:selected="a === form.account"></option></template>
                             </select>
                             <x-icon name="chevron-down" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-zinc-400" />
                         </div>

@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Support\ShopSettings;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -17,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * The bill itself never changes. What the customer brings back or swaps is
  * kept beside it in sale_returns.
  */
-#[Fillable(['token', 'user_id', 'price_list', 'subtotal', 'discount', 'total', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason'])]
+#[Fillable(['number', 'invoice', 'token', 'user_id', 'price_list', 'subtotal', 'discount', 'total', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason'])]
 class Sale extends Model
 {
     public const PRICE_LISTS = ['retail', 'wholesale'];
@@ -97,7 +100,29 @@ class Sale extends Model
 
     public function reference(): string
     {
-        return sprintf('INV-%05d', $this->id);
+        return $this->invoice;
+    }
+
+    /**
+     * Find bills by "INV-00012", "inv12" or "12". A bill keeps the prefix it was
+     * printed with, so this also finds the ones from before the prefix changed.
+     */
+    public static function whereInvoice(Builder|QueryBuilder $query, string $word, string $number = 'number', string $invoice = 'invoice'): void
+    {
+        if (! preg_match('/^([a-z0-9-]*[a-z-])?0*(\d{1,12})$/i', $word, $match)) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->where($number, (int) $match[2])
+            ->when(rtrim($match[1], '-'), fn ($query, string $prefix) => $query->whereLike($invoice, "{$prefix}%"));
+    }
+
+    /** Customers can only pay into, or be paid from, an account that is turned on. */
+    public static function requireOpenAccount(string $account): void
+    {
+        self::refuseIf(! in_array($account, app(ShopSettings::class)->openAccounts(), true), 'account', "{$account} is turned off in Settings. Choose another way to pay.");
     }
 
     /**
@@ -121,6 +146,10 @@ class Sale extends Model
                 return $saved->requireSame($user, $data);
             }
 
+            // Only checked for a new bill. One sent again was saved before these were turned off.
+            self::refuseIf($data['price_list'] === 'wholesale' && ! setting('sales.allow_wholesale'), 'price_list', 'Wholesale prices are turned off in Settings. Check the bill and try again.');
+            self::requireOpenAccount($data['account']);
+
             $subtotal = $lowest = 0;
 
             foreach ($rows as $sizeId => $row) {
@@ -132,7 +161,7 @@ class Sale extends Model
                 self::refuseIf($row['list_price'] !== $listPrice, 'items', "The price of {$size->product->name} is now ".rs($listPrice).'. Check the bill and try again.');
                 self::refuseIf($row['price'] > $listPrice, 'items', "{$size->product->name} can’t be sold above its price of ".rs($listPrice).'.');
                 self::refuseIf($row['price'] < $floor, 'items', "The lowest price for {$size->product->name} is ".rs($floor).'.');
-                $size->requireStock($row['quantity']);
+                $size->requireStockToSell($row['quantity']);
 
                 $subtotal += $row['quantity'] * $row['price'];
                 $lowest += $row['quantity'] * $floor;
@@ -144,7 +173,10 @@ class Sale extends Model
             self::refuseIf($total < $lowest, 'discount', 'The most you can take off this bill is '.rs($subtotal - $lowest).'.');
             self::refuseIf($received < $total, 'received', 'The bill is '.rs($total).', so '.rs($total - $received).' is still due.');
 
+            $number = app(ShopSettings::class)->takeInvoiceNumber();
             $sale = self::create([
+                'number' => $number,
+                'invoice' => setting('receipt.prefix').sprintf('%05d', $number),
                 'token' => $data['token'],
                 'user_id' => $user->id,
                 'price_list' => $data['price_list'],
@@ -165,7 +197,7 @@ class Sale extends Model
                     'price' => $row['price'],
                     'unit_cost' => $cost,
                 ]);
-                $size->moveStock($user, 'sale', -$row['quantity'], null, $cost, $sale->reference());
+                $size->moveStock($user, 'sale', -$row['quantity'], null, $cost, $sale->reference(), setting('sales.allow_negative_stock'));
             }
 
             $sale->payments()->create(['user_id' => $user->id, 'amount' => $total, 'received' => $received, 'account' => $data['account']]);
@@ -180,7 +212,14 @@ class Sale extends Model
     /** Whether this user may still take goods of this sale back, or swap them. */
     public function canTakeBack(User $user): bool
     {
-        return $user->isOwner() || $this->created_at->startOfDay()->gte(today()->subDays(SaleReturn::DAYS));
+        return $user->isOwner() || $this->created_at->startOfDay()->gte(today()->subDays(setting('sales.return_days')));
+    }
+
+    public static function tooOldMessage(): string
+    {
+        $days = setting('sales.return_days');
+
+        return ($days === 0 ? 'This bill is not from today' : "This bill is more than {$days} ".Str::plural('day', $days).' old').', so only the owner can return or exchange its goods.';
     }
 
     /** Staff cancel their own sales, and only on the same day. Later the goods have to be returned. */

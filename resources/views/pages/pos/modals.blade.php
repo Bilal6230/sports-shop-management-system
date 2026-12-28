@@ -3,11 +3,11 @@
     <template x-if="sizing">
         <div class="grid grid-cols-3 gap-2 p-6 sm:grid-cols-4">
             <template x-for="size in sizing.sizes" :key="size.id">
-                <button type="button" x-on:click="pick(sizing, size)" x-bind:disabled="size.stock === 0"
+                <button type="button" x-on:click="pick(sizing, size)" x-bind:disabled="! canSell(size)"
                     x-bind:class="sizeInCart(size) ? 'border-brand-500 ring-1 ring-brand-500' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600'"
                     class="flex h-20 flex-col items-center justify-center rounded-xl border transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-45 dark:hover:bg-zinc-800">
                     <span class="max-w-full truncate px-1 text-lg font-semibold text-zinc-950 dark:text-white" x-text="size.name || 'No size'"></span>
-                    <span class="tabular text-xs" x-bind:class="size.stock === 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400'" x-text="size.stock === 0 ? 'Sold out' : size.stock + ' left' + (sizeInCart(size) ? ' · ' + sizeInCart(size) + ' in cart' : '')"></span>
+                    <span class="tabular text-xs" x-bind:class="size.stock <= 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400'" x-text="(size.stock <= 0 ? 'Sold out' : size.stock + ' left') + (sizeInCart(size) ? ' · ' + sizeInCart(size) + ' in cart' : '')"></span>
                 </button>
             </template>
         </div>
@@ -191,9 +191,11 @@
             </p>
             <p class="mt-4 text-xs text-zinc-500">The sale is saved and the stock is updated.</p>
 
-            <div class="mt-6 grid grid-cols-2 gap-2">
-                <x-ui.button variant="secondary" icon="printer" x-on:click="print('80mm')">Receipt (80 mm)</x-ui.button>
-                <x-ui.button variant="secondary" icon="printer" x-on:click="print('a4')">Invoice (A4)</x-ui.button>
+            <div class="mt-6 grid auto-cols-fr grid-flow-col gap-2">
+                @if ($paper !== 'A4')
+                    <x-ui.button variant="secondary" icon="printer" x-on:click="print('{{ $paper }}')">Receipt ({{ str_replace('mm', ' mm', $paper) }})</x-ui.button>
+                @endif
+                <x-ui.button variant="secondary" icon="printer" x-on:click="print('A4')">Invoice (A4)</x-ui.button>
             </div>
             <x-ui.button size="lg" class="mt-2 w-full" x-on:click="newSale()" icon-right="arrow-right">Start new sale</x-ui.button>
         </div>
@@ -203,23 +205,20 @@
 {{-- Printable receipt: hidden on screen, the only thing shown when printing. --}}
 <div id="print-area" class="hidden print:block" aria-hidden="true">
     <template x-if="lastSale">
-        <div x-bind:class="printSize === '80mm' ? 'w-[72mm] text-[11px]' : 'w-[180mm] text-[13px]'" class="bg-white p-2 font-sans text-black">
-            <div class="text-center">
-                <img src="{{ asset(config('shop.logo_receipt')) }}" alt="" width="900" height="806" class="mx-auto mb-1 h-auto w-[28mm]">
-                <p class="text-[1.4em] font-bold">{{ config('shop.name') }}</p>
-                <p>{{ config('shop.address') }}</p>
-                <p>Tel: {{ config('shop.phone') }}</p>
-            </div>
+        <div x-bind:class="PAPERS[printSize]" class="bg-white p-2 font-sans text-black">
+            <x-receipt.header />
             <div class="my-2 border-t border-dashed border-black"></div>
             <div class="flex justify-between"><span>Invoice</span><span x-text="lastSale.invoice"></span></div>
             <div class="flex justify-between"><span>Date</span><span x-text="longDate(lastSale.date)"></span></div>
-            <div class="flex justify-between"><span>Cashier</span><span x-text="lastSale.cashier"></span></div>
+            @if (setting('receipt.show_cashier'))
+                <div class="flex justify-between"><span>Cashier</span><span x-text="lastSale.cashier"></span></div>
+            @endif
             <div class="my-2 border-t border-dashed border-black"></div>
             <table class="w-full">
                 <thead><tr class="text-left"><th class="font-semibold">Item</th><th class="text-right font-semibold">Qty</th><th class="text-right font-semibold">Amount</th></tr></thead>
                 <tbody>
                     <template x-for="line in lastSale.lines" :key="line.id">
-                        <tr class="align-top"><td class="py-0.5 pr-1"><span x-text="line.name"></span><br><span class="text-[0.9em]" x-text="rs(line.price)"></span><span x-show="line.price < line.listPrice" class="text-[0.9em]" x-text="' (was ' + rs(line.listPrice) + ')'"></span></td><td class="text-right" x-text="line.qty"></td><td class="text-right" x-text="rs(line.total)"></td></tr>
+                        <tr class="align-top"><td class="py-0.5 pr-1"><span x-text="line.name"></span><br><span class="text-[0.9em]" x-text="rs(line.price)"></span><span x-show="line.price < line.listPrice" class="text-[0.9em]" x-text="' (was ' + rs(line.listPrice) + ')'"></span></td><td class="text-right" x-text="line.qty"></td><td class="pl-2 text-right whitespace-nowrap" x-text="rs(line.total)"></td></tr>
                     </template>
                 </tbody>
             </table>
@@ -229,8 +228,7 @@
             <div class="flex justify-between text-[1.25em] font-bold"><span>Total</span><span x-text="rs(lastSale.total)"></span></div>
             <div class="flex justify-between"><span x-text="lastSale.account"></span><span x-text="rs(lastSale.received)"></span></div>
             <div class="flex justify-between" x-show="lastSale.account === 'Cash'"><span>Change</span><span x-text="rs(lastSale.change)"></span></div>
-            <div class="my-2 border-t border-dashed border-black"></div>
-            <p class="text-center">{{ config('shop.invoice_footer') }}</p>
+            <x-receipt.footer />
         </div>
     </template>
 </div>

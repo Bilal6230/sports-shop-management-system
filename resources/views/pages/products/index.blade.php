@@ -3,7 +3,7 @@
 
     <div
         class="mx-auto max-w-[1440px] space-y-6"
-        x-data="productsPage(@js(compact('products', 'categories', 'brands', 'tab')))"
+        x-data="productsPage(@js(compact('products', 'categories', 'brands', 'tab', 'lowStock')))"
     >
         <x-ui.page-header title="Products" description="Your catalogue: prices, sizes and barcodes for every item.">
             <x-slot:actions>

@@ -20,7 +20,7 @@ final class CashLedger
 {
     /** `type` => what its reference starts with. */
     public const REFERENCES = [
-        'sale' => 'INV-%05d',
+        'sale' => '', // Bills have a number of their own, in `invoice`.
         'return' => 'RET-%05d',
         'exchange' => 'EXC-%05d',
         'purchase' => 'PUR-%04d',
@@ -60,13 +60,13 @@ final class CashLedger
             ->where('s.status', '!=', 'cancelled')
             ->where('p.amount', '!=', 0)
             ->when($since, $from('p.created_at'))
-            ->selectRaw("COALESCE(r.type, 'sale') as type, p.id as id, COALESCE(r.id, s.id) as reference_id, s.id as sale_id, NULL as description, p.account as account, p.amount as amount, DATE(p.created_at) as day, p.created_at as at");
+            ->selectRaw("COALESCE(r.type, 'sale') as type, p.id as id, COALESCE(r.id, s.number) as reference_id, s.id as sale_id, s.number as sale_number, s.invoice as invoice, NULL as description, p.account as account, p.amount as amount, DATE(p.created_at) as day, p.created_at as at");
 
         $rows->unionAll(DB::table('supplier_payments as p')
             ->join('suppliers as s', 's.id', '=', 'p.supplier_id')
             ->whereNull('p.cancelled_at')
             ->when($since, $from('p.paid_on'))
-            ->selectRaw("CASE WHEN p.purchase_id IS NULL THEN 'party' ELSE 'purchase' END, p.id, COALESCE(p.purchase_id, p.id), NULL, s.name, p.account, -p.amount, DATE(p.paid_on), p.created_at"));
+            ->selectRaw("CASE WHEN p.purchase_id IS NULL THEN 'party' ELSE 'purchase' END, p.id, COALESCE(p.purchase_id, p.id), NULL, NULL, NULL, s.name, p.account, -p.amount, DATE(p.paid_on), p.created_at"));
 
         // Bilti paid to a transporter. When the party paid it, it's part of their khata.
         $rows->unionAll(DB::table('purchases as p')
@@ -75,18 +75,18 @@ final class CashLedger
             ->where('p.bilti', '>', 0)
             ->where('p.bilti_paid_from', '!=', Purchase::PARTY)
             ->when($since, $from('p.received_on'))
-            ->selectRaw("'bilti', p.id, p.id, NULL, s.name, p.bilti_paid_from, -CAST(p.bilti AS SIGNED), DATE(p.received_on), p.created_at"));
+            ->selectRaw("'bilti', p.id, p.id, NULL, NULL, NULL, s.name, p.bilti_paid_from, -CAST(p.bilti AS SIGNED), DATE(p.received_on), p.created_at"));
 
         $rows->unionAll(DB::table('expenses')
             ->whereNull('cancelled_at')
             ->when($since, $from('spent_on'))
-            ->selectRaw("'expense', id, id, NULL, description, account, -CAST(amount AS SIGNED), DATE(spent_on), created_at"));
+            ->selectRaw("'expense', id, id, NULL, NULL, NULL, description, account, -CAST(amount AS SIGNED), DATE(spent_on), created_at"));
 
         foreach (['from_account' => '-', 'to_account' => ''] as $account => $sign) {
             $rows->unionAll(DB::table('cash_transfers')
                 ->whereNull('cancelled_at')
                 ->when($since, $from('moved_on'))
-                ->selectRaw("'transfer', id, id, NULL, note, {$account}, {$sign}CAST(amount AS SIGNED), DATE(moved_on), created_at"));
+                ->selectRaw("'transfer', id, id, NULL, NULL, NULL, note, {$account}, {$sign}CAST(amount AS SIGNED), DATE(moved_on), created_at"));
         }
 
         return DB::query()->fromSub($rows, 'ledger');
@@ -138,12 +138,11 @@ final class CashLedger
         foreach ($rows as $row) {
             // The time only means something when it was typed in on the day itself.
             $row->time = str_starts_with($row->at, $row->day) ? Carbon::parse($row->at)->toIso8601String() : null;
-            $row->reference = sprintf(self::REFERENCES[$row->type], $row->reference_id);
-            $invoice = sprintf(self::REFERENCES['sale'], $row->sale_id);
+            $row->reference = $row->type === 'sale' ? $row->invoice : sprintf(self::REFERENCES[$row->type], $row->reference_id);
             $row->description = match ($row->type) {
                 'sale' => self::itemsOf($sales[$row->sale_id]),
-                'return' => "Refund for {$invoice}",
-                'exchange' => "Exchange on {$invoice}",
+                'return' => "Refund for {$row->invoice}",
+                'exchange' => "Exchange on {$row->invoice}",
                 'party' => $row->amount > 0 ? "Received from {$row->description}" : "Paid to {$row->description}",
                 'bilti' => "Bilti for goods from {$row->description}",
                 'transfer' => CashAccount::ALL[$transfers[$row->id]->from_account]['label'].' to '.CashAccount::ALL[$transfers[$row->id]->to_account]['label'].($row->description ? " · {$row->description}" : ''),

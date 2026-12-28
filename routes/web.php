@@ -19,11 +19,8 @@ use App\Http\Controllers\StaffController;
 use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
-/*
- | Everything is live except the shop's settings, which can't be saved yet.
- */
-
 Route::redirect('/', '/login');
+Route::get('/shop-logo/{file}', [SettingsController::class, 'logo'])->where('file', '[a-z0-9]{40}\.(png|jpg|webp)')->name('shop.logo');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -130,6 +127,7 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
 
         // Everyone can open My account here; the shop's settings need settings.manage.
         Route::get('/settings', SettingsController::class)->name('settings');
+        Route::put('/settings', [SettingsController::class, 'update'])->middleware('can:settings.manage')->name('settings.update');
         Route::patch('/account', [AccountController::class, 'update'])->name('account.update');
         Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.password');
         Route::delete('/account/sessions', [AccountController::class, 'signOutOthers'])->name('account.sessions');

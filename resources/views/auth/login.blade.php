@@ -14,7 +14,7 @@
             </svg>
 
             <div class="relative">
-                <img src="{{ asset(config('shop.logo')) }}" alt="{{ config('shop.name') }}" width="720" height="720" class="size-44 rounded-3xl shadow-xl shadow-black/30">
+                <img src="{{ app(App\Support\ShopSettings::class)->logoUrl() }}" alt="{{ setting('shop.name') }}" class="size-44 object-cover rounded-3xl shadow-xl shadow-black/30">
             </div>
 
             <div class="relative max-w-md">
@@ -31,13 +31,13 @@
                 </div>
             </div>
 
-            <p class="relative text-xs text-brand-100/50">© {{ now()->year }} {{ config('shop.name') }}. Internal use only.</p>
+            <p class="relative text-xs text-brand-100/50">© {{ now()->year }} {{ setting('shop.name') }}. Internal use only.</p>
         </section>
 
         {{-- Sign-in form --}}
         <section class="flex flex-col justify-center px-6 py-12 sm:px-12">
             <div class="mx-auto w-full max-w-sm">
-                <img src="{{ asset(config('shop.logo')) }}" alt="{{ config('shop.name') }}" width="720" height="720" class="size-28 rounded-2xl shadow-md shadow-black/15 lg:hidden">
+                <img src="{{ app(App\Support\ShopSettings::class)->logoUrl() }}" alt="{{ setting('shop.name') }}" class="size-28 object-cover rounded-2xl shadow-md shadow-black/15 lg:hidden">
 
                 <h1 class="mt-8 text-2xl font-semibold tracking-tight text-zinc-950 lg:mt-0 dark:text-white">Welcome back</h1>
                 <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">Sign in with the staff account your shop owner gave you.</p>

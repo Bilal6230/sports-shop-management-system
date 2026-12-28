@@ -22,9 +22,6 @@ class SaleReturn extends Model
 {
     public const REASONS = ['Wrong size', 'Faulty item', 'Customer changed mind', 'Bought by mistake', 'Other'];
 
-    /** After this many days only the owner can take goods back. Moves to Settings → Sales rules. */
-    public const DAYS = 7;
-
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -99,7 +96,7 @@ class SaleReturn extends Model
             }
 
             Sale::refuseIf($sale->cancelled_at !== null, 'items', "{$sale->reference()} is cancelled.");
-            Sale::refuseIf(! $sale->canTakeBack($user), 'items', 'This bill is more than '.self::DAYS.' days old, so only the owner can take its goods back.');
+            Sale::refuseIf(! $sale->canTakeBack($user), 'items', Sale::tooOldMessage());
 
             $items = $sale->allItems()->withReturned()->orderBy('id')->get()->keyBy('id');
             $back = collect($data['items'])->pluck('quantity', 'id');
@@ -129,6 +126,9 @@ class SaleReturn extends Model
             $difference = $issuedValue - $returnedValue;
             Sale::refuseIf($difference !== $data['amount'], 'amount', 'The amount is now '.rs(abs($difference)).($difference < 0 ? ' to give back' : ' to pay').'. Open the bill again and check it.');
             Sale::refuseIf($difference !== 0 && empty($data['account']), 'account', 'Choose cash, bank or wallet.');
+            if ($difference !== 0) {
+                Sale::requireOpenAccount($data['account']);
+            }
 
             $return = self::create([
                 'token' => $data['token'],
@@ -150,13 +150,13 @@ class SaleReturn extends Model
                 $size->is_active = $size->is_active || ! $return->damaged;
                 $size->moveStock($user, 'return', $quantity, $return->reason, $item->unit_cost, $return->reference());
                 if ($return->damaged) {
-                    $size->moveStock($user, 'damaged', -$quantity, "Brought back: {$return->reason}", $item->unit_cost, $return->reference());
+                    $size->moveStock($user, 'damaged', -$quantity, "Brought back: {$return->reason}", $item->unit_cost, $return->reference(), mayGoBelowZero: true);
                 }
             }
 
             foreach ($issued as $sizeId => $row) {
                 $size = $sizes[$sizeId];
-                $size->requireStock($row['quantity']);
+                $size->requireStockToSell($row['quantity']);
                 $return->issued()->create([
                     'sale_id' => $sale->id,
                     'product_id' => $size->product_id,
@@ -166,7 +166,7 @@ class SaleReturn extends Model
                     'price' => $row['price'],
                     'unit_cost' => $size->product->average_cost,
                 ]);
-                $size->moveStock($user, 'sale', -$row['quantity'], 'Given in an exchange', $size->product->average_cost, $return->reference());
+                $size->moveStock($user, 'sale', -$row['quantity'], 'Given in an exchange', $size->product->average_cost, $return->reference(), setting('sales.allow_negative_stock'));
             }
 
             if ($difference !== 0) {

@@ -4,13 +4,16 @@
  * The server searches and pages the lists. A return, exchange or cancelled sale
  * is saved there too, which changes the stock, the money and the bill together.
  */
-import { rs, when, longDate, findItems, printPage, send, newToken } from './helpers';
+import { PAPERS, rs, when, longDate, findItems, printPage, send, newToken } from './helpers';
 
-export default function salesPage({ tab, accounts, reasons, canWholesale }) {
+export default function salesPage({ tab, accounts, openAccounts, reasons, canWholesale, canOversell, paper }) {
     return {
         tab,
         accounts,
+        openAccounts,
         reasons,
+        paper,
+        PAPERS,
         loading: true,
 
         // The list on screen, and the figures above it.
@@ -160,7 +163,7 @@ export default function salesPage({ tab, accounts, reasons, canWholesale }) {
                 issued: [],
                 reason: '',
                 damaged: false,
-                account: sale.account,
+                account: openAccounts.includes(sale.account) ? sale.account : 'Cash',
             };
             if (this.form.lines.length === 1) this.form.lines[0].back = exchange ? 1 : this.form.lines[0].max;
             this.productQuery = '';
@@ -212,6 +215,10 @@ export default function salesPage({ tab, accounts, reasons, canWholesale }) {
         // `typed` is the price agreed with the customer, if there is one.
         issuedPrice(line) {
             return line.typed === '' ? this.startPrice(line) : Number(line.typed);
+        },
+
+        canGive(product, units = 1) {
+            return canOversell || product.stock >= units;
         },
 
         addIssued(product) {

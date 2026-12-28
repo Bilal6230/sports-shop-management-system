@@ -184,15 +184,15 @@
                         <li class="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
                             <span @class([
                                 'grid size-9 shrink-0 place-items-center rounded-lg',
-                                'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400' => $size->stock === 0,
+                                'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400' => $size->stock <= 0,
                                 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400' => $size->stock > 0,
-                            ])><x-icon :name="$size->stock === 0 ? 'package-x' : 'triangle-alert'" /></span>
+                            ])><x-icon :name="$size->stock <= 0 ? 'package-x' : 'triangle-alert'" /></span>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-medium text-zinc-900 dark:text-white">{{ $size->fullName() }}</p>
                                 <p class="text-xs text-zinc-500 dark:text-zinc-400">Min {{ $size->product->min_stock }} · {{ $size->product->code }}</p>
                             </div>
-                            <span @class(['tabular text-sm font-semibold', 'text-red-600 dark:text-red-400' => $size->stock === 0, 'text-amber-600 dark:text-amber-400' => $size->stock > 0])>
-                                {{ $size->stock === 0 ? 'Out' : $size->stock.' left' }}
+                            <span @class(['tabular text-sm font-semibold', 'text-red-600 dark:text-red-400' => $size->stock <= 0, 'text-amber-600 dark:text-amber-400' => $size->stock > 0])>
+                                {{ $size->stock <= 0 ? 'Out' : $size->stock.' left' }}
                             </span>
                         </li>
                     @empty

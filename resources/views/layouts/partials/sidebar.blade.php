@@ -20,8 +20,8 @@
     <div class="flex h-16 items-center gap-3 px-5">
         @include('layouts.partials.logo')
         <div class="min-w-0 leading-tight {{ $collapsedClass }}">
-            <p class="truncate text-sm font-semibold text-zinc-950 dark:text-white">{{ config('shop.name') }}</p>
-            <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">{{ config('shop.tagline') }}</p>
+            <p data-shop-name class="truncate text-sm font-semibold text-zinc-950 dark:text-white">{{ setting('shop.name') }}</p>
+            <p data-shop-tagline class="truncate text-xs text-zinc-500 dark:text-zinc-400">{{ setting('shop.tagline') ?: 'Management System' }}</p>
         </div>
         <button type="button" class="ml-auto grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 lg:hidden dark:hover:bg-zinc-800" x-on:click="$store.sidebar.mobileOpen = false" aria-label="Close menu">
             <x-icon name="x" />

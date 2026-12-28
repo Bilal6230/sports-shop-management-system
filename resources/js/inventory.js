@@ -112,7 +112,7 @@ export default function inventoryPage({ items, categories, movements, types, tab
         // ---- Stock table ------------------------------------------------
 
         status(p) {
-            if (p.stock === 0) return 'out';
+            if (p.stock <= 0) return 'out';
             if (p.stock <= p.min_stock) return 'low';
             return 'available';
         },
@@ -123,7 +123,7 @@ export default function inventoryPage({ items, categories, movements, types, tab
 
         // Fill of the small stock meter: full at three times the minimum.
         meter(p) {
-            return Math.min(100, (p.stock / Math.max(1, p.min_stock * 3)) * 100);
+            return Math.max(0, Math.min(100, (p.stock / Math.max(1, p.min_stock * 3)) * 100));
         },
 
         get filtered() {
@@ -268,7 +268,7 @@ export default function inventoryPage({ items, categories, movements, types, tab
         // ---- Adjust stock -----------------------------------------------
 
         openAdjust(p = null, type = 'damaged') {
-            this.adjust = { item_id: p ? p.id : '', type, quantity: 1, counted: p ? p.stock : '', note: '' };
+            this.adjust = { item_id: p ? p.id : '', type, quantity: 1, counted: p ? Math.max(0, p.stock) : '', note: '' };
             this.productQuery = '';
             this.adjustTouched = false;
             this.serverErrors = {};
@@ -285,7 +285,7 @@ export default function inventoryPage({ items, categories, movements, types, tab
 
         pickProduct(p) {
             this.adjust.item_id = p.id;
-            this.adjust.counted = p.stock;
+            this.adjust.counted = Math.max(0, p.stock);
             this.productQuery = '';
         },
 
@@ -311,8 +311,8 @@ export default function inventoryPage({ items, categories, movements, types, tab
                 else if (p && this.adjustChange === 0) e.quantity = 'This matches the current stock, so there is nothing to change.';
             } else if (!(Number(a.quantity) > 0) || !Number.isInteger(Number(a.quantity))) {
                 e.quantity = 'Enter a whole number above zero.';
-            } else if (p && p.stock + this.adjustChange < 0) {
-                e.quantity = `Only ${p.stock} in stock.`;
+            } else if (p && this.adjustChange < 0 && p.stock + this.adjustChange < 0) {
+                e.quantity = `Only ${Math.max(0, p.stock)} in stock.`;
             }
             if (['damaged', 'lost'].includes(a.type) && !a.note.trim()) e.note = 'Add a short note so the owner knows what happened.';
             return e;

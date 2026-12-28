@@ -4,11 +4,10 @@
         <div class="w-[180mm] bg-white p-2 font-sans text-[13px] text-black">
             <div class="flex items-start justify-between">
                 <div class="flex items-center gap-3">
-                    <img src="{{ asset(config('shop.logo_receipt')) }}" alt="" width="900" height="806" class="h-auto w-[24mm]">
+                    <img src="{{ app(App\Support\ShopSettings::class)->receiptLogoUrl() }}" alt="" class="h-auto max-h-[24mm] w-[24mm] object-contain grayscale">
                     <div>
-                        <p class="text-[1.5em] font-bold">{{ config('shop.name') }}</p>
-                        <p>{{ config('shop.address') }}</p>
-                        <p>Tel: {{ config('shop.phone') }}</p>
+                        <p class="text-[1.5em] font-bold">{{ setting('shop.name') }}</p>
+                        <x-receipt.contact />
                     </div>
                 </div>
                 <div class="text-right">

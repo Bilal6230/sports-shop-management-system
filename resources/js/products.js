@@ -29,7 +29,7 @@ const EMPTY_PRODUCT = {
     has_purchases: false,
     retail_price: '',
     wholesale_price: '',
-    min_stock: 5,
+    min_stock: 0,
     is_active: true,
     has_sizes: false,
     sizes: [],
@@ -55,7 +55,7 @@ function parseSizes(text) {
         });
 }
 
-export default function productsPage({ products, categories, brands, tab }) {
+export default function productsPage({ products, categories, brands, tab, lowStock }) {
     return {
         tab,
         products,
@@ -120,7 +120,7 @@ export default function productsPage({ products, categories, brands, tab }) {
         // ---- Table ------------------------------------------------------
 
         stockStatus(p) {
-            if (p.stock === 0) return 'out';
+            if (p.stock <= 0) return 'out';
             // One size running out matters, even when the others are fine.
             if (p.sizes.some((size) => size.stock <= p.min_stock)) return 'low';
             return 'available';
@@ -263,7 +263,7 @@ export default function productsPage({ products, categories, brands, tab }) {
 
         openCreate() {
             const next = Math.max(0, ...this.products.map((p) => p.id)) + 1;
-            this.showForm({ ...EMPTY_PRODUCT, code: `PRD-${String(next).padStart(3, '0')}`, sizes: [newSize()] });
+            this.showForm({ ...EMPTY_PRODUCT, min_stock: lowStock, code: `PRD-${String(next).padStart(3, '0')}`, sizes: [newSize()] });
         },
 
         openEdit(p) {
@@ -427,7 +427,7 @@ export default function productsPage({ products, categories, brands, tab }) {
         openLabels(ids) {
             this.labels.rows = this.products
                 .filter((p) => ids.includes(p.id))
-                .flatMap((p) => p.sizes.map((size) => ({ id: size.id, name: p.name, size: size.name, barcode: size.barcode, price: p.retail_price, copies: size.stock })));
+                .flatMap((p) => p.sizes.map((size) => ({ id: size.id, name: p.name, size: size.name, barcode: size.barcode, price: p.retail_price, copies: Math.max(0, size.stock) })));
             this.labels.open = true;
         },
 

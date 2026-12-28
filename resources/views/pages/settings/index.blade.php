@@ -1,5 +1,5 @@
 <x-layouts.app title="Settings">
-    <div class="mx-auto max-w-[1280px] space-y-6" x-data="settingsPage(@js(compact('settings', 'section', 'devices')))">
+    <div class="mx-auto max-w-[1280px] space-y-6" x-data="settingsPage(@js(compact('settings', 'section', 'devices', 'originalLogo')))">
         @can('settings.manage')
             <x-ui.page-header title="Settings" description="Shop details, receipts and how the POS works." />
         @else

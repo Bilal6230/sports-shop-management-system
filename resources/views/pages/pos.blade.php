@@ -11,7 +11,7 @@
     @endphp
 
     <div
-        x-data="pos(@js(['products' => $products, 'accounts' => $accounts, 'seller' => $seller]))"
+        x-data="pos(@js(['products' => $products, 'accounts' => $accounts, 'seller' => $seller, 'paper' => $paper, 'autoPrint' => $autoPrint]))"
         x-on:keydown.window="onKey($event)"
         class="flex h-[calc(100dvh-4rem)]"
     >
@@ -35,7 +35,7 @@
 
                     @if ($seller['canSellWholesale'])
                     {{-- Retail / wholesale --}}
-                    <div class="flex h-12 shrink-0 items-center rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900" role="radiogroup" aria-label="Price list">
+                    <div x-show="seller.canSellWholesale" class="flex h-12 shrink-0 items-center rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900" role="radiogroup" aria-label="Price list">
                         @foreach (['retail' => 'Retail', 'wholesale' => 'Wholesale'] as $mode => $label)
                             <button
                                 type="button"
@@ -72,7 +72,7 @@
                             <button
                                 type="button"
                                 x-on:click="choose(p)"
-                                x-bind:disabled="stock(p) === 0"
+                                x-bind:disabled="! p.sizes.some((size) => canSell(size))"
                                 x-bind:class="inCart(p) ? 'ring-2 ring-brand-500 border-transparent' : 'hover:border-zinc-300 dark:hover:border-zinc-700'"
                                 class="group relative flex h-full w-full flex-col rounded-2xl border border-zinc-200/80 bg-white p-3.5 text-left shadow-(--shadow-card) transition hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0 disabled:hover:shadow-(--shadow-card) dark:border-zinc-800 dark:bg-zinc-900"
                             >
@@ -84,17 +84,17 @@
                                 </div>
                                 <p class="mt-3 line-clamp-2 text-sm leading-5 font-medium text-zinc-900 dark:text-white">{{ $p['name'] }}</p>
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $p['brand'] ? $p['brand'].' · ' : '' }}<span class="tabular">{{ $p['code'] }}</span></p>
-                                <p x-show="p.sizes.length > 1" class="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400" x-text="'Sizes ' + p.sizes.filter((size) => size.stock > 0).map((size) => size.name).join(', ')"></p>
+                                <p x-show="p.sizes.length > 1" class="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400" x-text="'Sizes ' + p.sizes.filter((size) => canSell(size)).map((size) => size.name).join(', ')"></p>
                                 <div class="mt-auto flex items-end justify-between gap-2 pt-3">
                                     <p class="tabular text-base font-semibold whitespace-nowrap text-zinc-950 dark:text-white" x-text="rs(price(p))">{{ rs($p['retail_price']) }}</p>
                                     <span
                                         class="tabular text-xs font-medium whitespace-nowrap"
                                         x-bind:class="{
-                                            'text-red-600 dark:text-red-400': stock(p) === 0,
+                                            'text-red-600 dark:text-red-400': stock(p) <= 0,
                                             'text-amber-600 dark:text-amber-400': stock(p) > 0 && stock(p) <= p.min_stock * p.sizes.length,
                                             'text-zinc-500 dark:text-zinc-400': stock(p) > p.min_stock * p.sizes.length,
                                         }"
-                                        x-text="stock(p) === 0 ? 'Sold out' : stock(p) + ' left'"
+                                        x-text="stock(p) <= 0 ? 'Sold out' : stock(p) + ' left'"
                                     ></span>
                                 </div>
                             </button>

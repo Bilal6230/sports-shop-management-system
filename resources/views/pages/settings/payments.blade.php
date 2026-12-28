@@ -17,7 +17,7 @@
                 @unless ($account['locked'])
                     <div x-show="s.payments['{{ $key }}'].enabled" x-collapse>
                         <label for="pay-{{ $key }}" class="text-xs text-zinc-500">{{ $key === 'Bank' ? 'Bank name and account number' : 'Account number' }}</label>
-                        <input id="pay-{{ $key }}" x-model="s.payments['{{ $key }}'].details" class="field tabular mt-1 sm:max-w-sm" placeholder="{{ $key === 'Bank' ? 'e.g. Meezan Bank · 0123 4567 8901' : 'e.g. 0300 1234567' }}">
+                        <input id="pay-{{ $key }}" maxlength="100" x-model="s.payments['{{ $key }}'].details" class="field tabular mt-1 sm:max-w-sm" placeholder="{{ $key === 'Bank' ? 'e.g. Meezan Bank · 0123 4567 8901' : 'e.g. 0300 1234567' }}">
                         <p class="mt-1 text-xs text-zinc-500">Printed on the receipt so customers know where to send money.</p>
                     </div>
                 @endunless

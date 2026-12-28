@@ -78,7 +78,7 @@ class DashboardController extends Controller
             'units' => $items->sum('stock'),
             'value' => $items->sum(fn (ProductSize $size) => $size->stock * $size->product->average_cost),
             'low' => $short->where('stock', '>', 0)->count(),
-            'out' => $short->where('stock', 0)->count(),
+            'out' => $short->where('stock', '<=', 0)->count(),
             'short' => $short->take(6)->values(),
         ];
     }

@@ -22,6 +22,7 @@ class ProductController extends Controller
             ...self::data(),
             'tab' => in_array($request->query('tab'), ['categories', 'brands'], true) ? $request->query('tab') : 'products',
             'icons' => Category::ICONS,
+            'lowStock' => setting('sales.low_stock_default'),
         ]);
     }
 
@@ -82,7 +83,7 @@ class ProductController extends Controller
         $sizes = $product->allSizes()->lockForUpdate()->get()->keyBy('id');
 
         foreach ($sizes->where('is_active', true)->except($rows->pluck('id')->filter()->all()) as $removed) {
-            if ($removed->stock > 0) {
+            if ($removed->stock !== 0) {
                 throw ValidationException::withMessages(['sizes' => $removed->cannotRemoveMessage()]);
             }
             $removed->update(['is_active' => false]);

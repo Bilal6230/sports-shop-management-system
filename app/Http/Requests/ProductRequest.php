@@ -75,7 +75,7 @@ class ProductRequest extends FormRequest
             }
 
             foreach ($this->currentSizes()->except($sizes->pluck('id')->filter()->all()) as $removed) {
-                if ($removed->stock > 0) {
+                if ($removed->stock !== 0) {
                     $validator->errors()->add('sizes', $removed->cannotRemoveMessage());
                 }
             }
