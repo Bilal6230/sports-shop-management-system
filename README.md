@@ -72,6 +72,7 @@ The owner adds everyone else in Staff Management.
 - Bilti (freight) is split over the lines by their value and is part of the average cost. It's stored apart from the party's prices, so it can always be shown on its own.
 - Bilti the shop pays a transporter isn't owed to the party. When the party paid it, it's on their bill and in their khata.
 - A party's balance is never stored. It's the old balance, plus bills, minus returns and payments (`Supplier::balance()`). Above zero, the shop owes the party.
+- Purchases, returns to parties, party payments and stock adjustments are saved through `FormToken::once()`. Sending the same form again, for example after a lost connection, doesn't save it twice.
 - Nothing is deleted: purchases, returns and payments are cancelled. A purchase can only be cancelled while its goods are in stock and nothing in it was bought again, because then the old average cost is still known.
 
 ## POS and sales

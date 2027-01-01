@@ -58,12 +58,12 @@
 
     {{-- Table --}}
     <div class="card overflow-hidden print:border-gray-300 print:shadow-none">
-        <div class="scrollbar-thin overflow-x-auto">
-            <table class="w-full text-sm whitespace-nowrap" x-bind:class="res?.statement ? 'min-w-[460px]' : 'min-w-[760px]'">
+        <div class="scrollbar-thin overflow-x-auto print:overflow-visible">
+            <table class="w-full text-sm whitespace-nowrap print:min-w-0! print:text-xs" x-bind:class="res?.statement ? 'min-w-[460px]' : 'min-w-[760px]'">
                 <thead class="bg-zinc-50/95 text-left text-xs text-zinc-500 dark:bg-zinc-900/95 dark:text-zinc-400 print:bg-white">
                     <tr class="border-b border-zinc-100 dark:border-zinc-800">
                         <template x-for="(col, i) in (res?.columns ?? [])" :key="col.key">
-                            <th class="px-3 py-3 font-medium first:pl-5 last:pr-5" x-bind:class="col.align === 'right' && 'text-right'" x-text="col.label"></th>
+                            <th class="px-3 py-3 font-medium first:pl-5 last:pr-5 print:px-1.5" x-bind:class="col.align === 'right' && 'text-right'" x-text="col.label"></th>
                         </template>
                     </tr>
                 </thead>
@@ -80,12 +80,13 @@
                             'border-t-2 border-zinc-900! text-base dark:border-white!': row.style === 'total',
                         }">
                             <template x-for="col in res.columns" :key="col.key">
-                                <td class="px-3 py-2.5 first:pl-5 last:pr-5" x-bind:class="{
+                                <td class="px-3 py-2.5 first:pl-5 last:pr-5 print:px-1.5 print:py-1.5" x-bind:class="{
                                     'text-right tabular': col.align === 'right',
                                     'font-semibold text-zinc-900 dark:text-white': col.strong,
                                     'text-zinc-700 dark:text-zinc-300': ! col.strong && row.style !== 'heading',
                                     'text-xs font-semibold tracking-wide text-zinc-400 uppercase': row.style === 'heading',
                                     'pl-10!': col.key === 'label' && row.indent,
+                                    'print:whitespace-normal': ! col.align,
                                     'tabular font-mono text-xs': col.mono,
                                     'text-red-600! dark:text-red-400!': row.style === 'total' && col.format === 'rs' && row[col.key] < 0,
                                     'text-brand-700! dark:text-brand-400!': row.style === 'total' && col.format === 'rs' && row[col.key] > 0,
@@ -105,7 +106,7 @@
                 <tfoot x-show="! loading && res?.total" class="border-t-2 border-zinc-200 bg-zinc-50/60 font-semibold dark:border-zinc-700 dark:bg-zinc-800/20">
                     <tr>
                         <template x-for="col in (res?.columns ?? [])" :key="col.key">
-                            <td class="px-3 py-3 text-zinc-900 first:pl-5 last:pr-5 dark:text-white" x-bind:class="col.align === 'right' && 'text-right tabular'" x-text="res.total ? format(col, res.total) : ''"></td>
+                            <td class="px-3 py-3 text-zinc-900 first:pl-5 last:pr-5 print:px-1.5 dark:text-white" x-bind:class="col.align === 'right' && 'text-right tabular'" x-text="res.total ? format(col, res.total) : ''"></td>
                         </template>
                     </tr>
                 </tfoot>

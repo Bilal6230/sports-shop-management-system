@@ -5,7 +5,7 @@
  * Everything is saved on the server, which changes the stock, the average cost
  * and the khata together and answers with the fresh lists.
  */
-import { rs, daysAgo, downloadCsv, findItems, inRange, printPage, send, today } from './helpers';
+import { rs, daysAgo, downloadCsv, findItems, inRange, newToken, printPage, send, today } from './helpers';
 
 const PAGE_SIZE = 10;
 
@@ -166,7 +166,7 @@ export default function purchasesPage({ purchases, products, suppliers, tab }) {
         // ---- New purchase -----------------------------------------------
 
         openCreate(supplier = '') {
-            this.form = { supplier, supplier_invoice: '', date: today(), items: [], bilti: '', bilti_number: '', bilti_paid_from: 'Cash', pay: 'full', part: '', paid_from: 'Cash', note: '' };
+            this.form = { token: newToken(), supplier, supplier_invoice: '', date: today(), items: [], bilti: '', bilti_number: '', bilti_paid_from: 'Cash', pay: 'full', part: '', paid_from: 'Cash', note: '' };
             this.productQuery = '';
             this.touched = false;
             this.serverErrors = {};
@@ -249,6 +249,7 @@ export default function purchasesPage({ purchases, products, suppliers, tab }) {
             const f = this.form;
             const { bilti, paid } = this.formTotals;
             const data = await this.submit('POST', '/purchases', {
+                token: f.token,
                 supplier: f.supplier.trim(),
                 supplier_invoice: f.supplier_invoice.trim(),
                 received_on: f.date,
@@ -277,6 +278,7 @@ export default function purchasesPage({ purchases, products, suppliers, tab }) {
 
         openReturn(p) {
             this.ret = {
+                token: newToken(),
                 purchase: p,
                 date: today(),
                 refund_to: '',
@@ -310,9 +312,10 @@ export default function purchasesPage({ purchases, products, suppliers, tab }) {
         async saveReturn() {
             this.touched = true;
             if (Object.keys(this.returnErrors).length) return;
-            const { purchase, date, refund_to, note, lines } = this.ret;
+            const { token, purchase, date, refund_to, note, lines } = this.ret;
             const total = this.returnTotal;
             const saved = await this.submit('POST', `/purchases/${purchase.id}/returns`, {
+                token,
                 returned_on: date,
                 refund_to: refund_to || null,
                 note: note.trim(),
@@ -399,7 +402,7 @@ export default function purchasesPage({ purchases, products, suppliers, tab }) {
 
         openPay(s) {
             this.leaveKhata();
-            this.payment = { party: s, direction: s.balance < 0 ? 'received' : 'paid', amount: Math.abs(s.balance) || '', account: 'Cash', date: today(), note: '' };
+            this.payment = { token: newToken(), party: s, direction: s.balance < 0 ? 'received' : 'paid', amount: Math.abs(s.balance) || '', account: 'Cash', date: today(), note: '' };
             this.touched = false;
             this.serverErrors = {};
             this.payOpen = true;
@@ -425,8 +428,8 @@ export default function purchasesPage({ purchases, products, suppliers, tab }) {
         async savePayment() {
             this.touched = true;
             if (Object.keys(this.paymentErrors).length) return;
-            const { party, direction, amount, account, date, note } = this.payment;
-            const saved = await this.submit('POST', `/suppliers/${party.id}/payments`, { direction, amount: Number(amount), account, paid_on: date, note: note.trim() });
+            const { token, party, direction, amount, account, date, note } = this.payment;
+            const saved = await this.submit('POST', `/suppliers/${party.id}/payments`, { token, direction, amount: Number(amount), account, paid_on: date, note: note.trim() });
             if (!saved) return;
             this.payOpen = false;
             this.toast(direction === 'paid' ? `${rs(amount)} paid to ${party.name}.` : `${rs(amount)} received from ${party.name}.`);
